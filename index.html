@@ -1,0 +1,90 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CamForFree · 本地监控</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#0c1015;color:#edf1f5;font:14px/1.55 system-ui;max-width:1460px;padding:0 4vw}header,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{height:82px;border-bottom:1px solid #293038;margin-bottom:28px}b{font-size:21px;letter-spacing:-.6px}i{display:inline-block;width:15px;height:15px;background:#6ee1c1;border:4px solid #215247;border-radius:6px;vertical-align:middle;margin-right:7px}.push{margin-left:auto}small,label,p{color:#a6b2c1}button,input,select,a{font:inherit;color:inherit;border:1px solid #35404b;background:#1c242e;padding:9px 14px;border-radius:9px;cursor:pointer;text-decoration:none}button:hover,a:hover{border-color:#6ee1c1}button:disabled{opacity:.5}button.primary{background:#80e4c6;color:#082b23;font-weight:650}main{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px}article,aside,form{background:#141b23;border:1px solid #29323e;border-radius:16px;padding:20px}form{max-width:430px;margin:9vh auto}form input,form button,form select{display:block;width:100%;margin:12px 0}h2,h3{margin:0 0 15px}#screen{aspect-ratio:16/9;background:#05080c;border-radius:12px;overflow:hidden;display:grid;place-items:center;margin:16px 0;position:relative}img,video{width:100%;height:100%;object-fit:contain;position:absolute}#tag{color:#7ee6be}#rec{color:#ff9487}#list{max-height:58vh;overflow:auto}#list div{display:flex;align-items:center;gap:6px;border-bottom:1px solid #303843;padding:10px 0}#list button,#list a{font-size:12px;padding:6px 8px}#list button:first-child{flex:1;text-align:left;background:transparent;border:none}#list button.active{color:#7ee6be}progress{width:100%;accent-color:#70dfbb}#note{color:#ffcf86;min-height:22px}details{margin-top:22px}summary{cursor:pointer}input[type=number]{width:92px}input[type=checkbox]{accent-color:#7ee6be}footer{padding:18px 0;color:#8895a5;font-size:12px}#folderText{overflow-wrap:anywhere}[hidden]{display:none!important}@media(max-width:880px){main{grid-template-columns:1fr}header{height:auto;padding:16px 0}article,aside{padding:12px}}
+</style>
+<header><b><i></i>CamForFree</b><small id="clock" class="push"></small><button id="logout" hidden>退出账号</button><button id="quit">关闭程序</button></header>
+<div id="note" role="status"></div>
+<form id="login" hidden><h2>连接 Blink 摄像头</h2><p>使用已配置好 Wi-Fi 的 Blink 账号。登录后将自动开始本地循环录像，音轨可用时一并保存。</p>
+<button type="button" id="legacy" hidden>使用本机已有的 Blink 会话</button>
+<input type="email" name="email" autocomplete="username" placeholder="Blink 邮箱" required><input type="password" name="password" autocomplete="current-password" placeholder="密码" required>
+<button class="primary">登录并连接</button><small>非官方客户端。会话令牌保存在本机，程序不保存密码。</small></form>
+<form id="code" hidden><h2>验证登录</h2><input name="code" autocomplete="one-time-code" placeholder="Blink 验证码" required><button class="primary">验证</button></form>
+<form id="choose" hidden><h2>选择摄像头</h2><select name="name" id="names"></select><button class="primary">开始监控</button></form>
+<main hidden id="dashboard"><section><article>
+<div class="row"><b id="camera"></b><span id="tag"></span><span id="rec" class="push"></span></div>
+<div id="screen"><span id="hint"></span><img hidden id="preview" alt="实时画面"><video hidden controls playsinline id="player"></video></div>
+<div class="row"><button class="primary" id="back" hidden>返回直播</button><button id="pause"></button><button id="record"></button><button id="snapshot">实时截图</button><button id="zoom">全屏</button><button id="switch" class="push">切换摄像头</button></div>
+<p id="event"></p></article>
+<details open><summary>本地存储与移动检测</summary><p id="folderText"></p><progress id="bar"></progress>
+<div class="row"><small id="usage"></small><button class="push" id="folder">打开文件夹</button></div>
+<p>每分钟分段，达到上限或磁盘剩余不足 2 GB 时自动清理最早的未锁定录像。截图和锁定录像保留。</p>
+<div class="row"><label>容量 GB <input id="limit" type="number" min="1" max="5000"></label><label>移动灵敏度 <select id="sensitivity"><option value=".1">低</option><option value=".035">中</option><option value=".01">高</option></select></label><button id="save">保存</button></div>
+</details></section>
+<aside><h3>录像回放</h3><div class="row"><input type="date" id="date"><button id="clear">全部日期</button></div><p><label><input type="checkbox" id="motion">仅移动事件</label>　<label><input type="checkbox" id="locked">仅锁定</label></p><div id="list"></div></aside></main>
+<footer>关闭标签页后后台继续运行。点击「关闭程序」停止连接和录像。所有摄像头共用录像库及容量上限。</footer>
+<script>
+const $=id=>document.getElementById(id), show=(id,on)=>$(id).hidden=!on, say=t=>$('note').textContent=t
+let state,playing='',init=false,prev='',busy=false
+const phases={live:'在线',full:'存储空间不足，请清理或解除锁定',connecting:'正在连接…',retry:'连接中断，等待重连…',paused:'监控已暂停'}
+async function act(op,data={}){
+ if(busy)return
+ busy=true;say('正在处理…')
+ try{
+ const r=await fetch('action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,...data})})
+ if(!r.ok)throw Error((await r.json()).error)
+ if(op==='quit'){document.body.textContent='CamForFree 已关闭';clearInterval(timer);return}
+ say(op==='snapshot'?'截图已保存':op==='settings'?'设置已保存':'')
+ await refresh()
+ }catch(e){say(e.message)}finally{busy=false}
+}
+for(const id of ['login','code','choose'])$(id).onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));e.target.reset();act(id,d)}
+for(const id of ['switch','logout','quit','record','snapshot','folder'])$(id).onclick=()=>{if(['switch','logout'].includes(id))back();act(id)}
+$('legacy').onclick=()=>{if(confirm('请先关闭原来的 Blink WiFi 中继。复用会话可能使旧程序需要重新登录。现在连接并开始录像？'))act('import')}
+$('pause').onclick=()=>act(state.phase==='paused'?'resume':'pause')
+$('save').onclick=()=>{if(+$('limit').value<state.limit&&!confirm('降低上限可能立即删除旧录像，继续吗？'))return;act('settings',{limit:$('limit').value,sensitivity:$('sensitivity').value})}
+$('zoom').onclick=()=>$('screen').requestFullscreen()
+$('clear').onclick=()=>{$('date').value='';render()}
+for(const id of ['date','motion','locked'])$(id).onchange=()=>render()
+function back(){playing='';$('player').pause();$('player').removeAttribute('src');$('player').load();show('player',false);show('back',false);prev=''}
+$('back').onclick=back
+function render(){
+ const rows=state.clips.filter(c=>c.date.startsWith($('date').value)&&(!$('motion').checked||c.motion)&&(!$('locked').checked||c.locked))
+ const hash=JSON.stringify(rows)+playing
+ if(hash===prev)return
+ prev=hash
+ $('list').textContent=rows.length?'':'暂无已完成的录像'
+ for(const c of rows){
+ const div=document.createElement('div'),play=document.createElement('button'),lock=document.createElement('button'),dl=document.createElement('a')
+ play.textContent=c.date.slice(5)+(c.motion?' · 移动':'')
+ if(playing===c.file)play.className='active'
+ play.onclick=()=>{playing=c.file;show('preview',false);show('player',true);show('back',true);$('player').src=c.file;$('player').play();render()}
+ lock.textContent=c.locked?'解锁':'锁定';lock.onclick=()=>act('protect',{file:c.file})
+ dl.href=c.file;dl.download=c.file;dl.textContent='下载';div.append(play,lock,dl);$('list').append(div)
+ }
+}
+async function refresh(){
+ const s=state=await(await fetch('status')).json()
+ for(const id of ['login','code','choose'])show(id,s.phase===id)
+ show('legacy',s.legacy);show('logout',!s.demo&&s.phase!=='login');show('dashboard',!!phases[s.phase])
+ if(s.message)say(s.message)
+ if(s.phase==='choose'&&JSON.stringify(s.cameras)!==$('names').dataset.list){
+ $('names').dataset.list=JSON.stringify(s.cameras);$('names').replaceChildren(...s.cameras.map(n=>new Option(n,n)))}
+ if(!phases[s.phase])return
+ if(!init){$('limit').value=s.limit;$('sensitivity').value=String(s.sensitivity).replace(/^0/,'');init=true}
+ $('camera').textContent=s.demo?'演示画面':s.name||'Blink'
+ $('tag').textContent=playing?'录像回放':phases[s.phase];$('hint').textContent=playing?'':phases[s.phase]
+ $('rec').textContent=s.active?'● 录像中':s.record?'等待录像':'仅预览'
+ show('switch',!s.demo);show('preview',!playing&&s.phase==='live')
+ $('snapshot').disabled=s.phase!=='live';$('pause').textContent=s.phase==='paused'?'恢复监控':'暂停监控'
+ $('record').textContent=s.record?'停止录像':'开启录像'
+ $('folderText').textContent=s.folder;$('bar').max=s.limit;$('bar').value=s.used
+ $('usage').textContent=s.used+' / '+s.limit+' GB'
+ $('event').textContent=s.event?'最近移动 · '+new Date(s.event*1000).toLocaleString():'尚未检测到移动'
+ render()
+}
+let loading=false
+setInterval(()=>{if(!loading&&!$('preview').hidden&&!$('dashboard').hidden){loading=true;$('preview').onload=$('preview').onerror=()=>loading=false;$('preview').src='preview?t='+Date.now()}},165)
+function tick(){$('clock').textContent=new Date().toLocaleString();if(!busy)refresh().catch(()=>say('本地服务已断开'))}
+const timer=setInterval(tick,2000);tick()
+</script></html>

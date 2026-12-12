@@ -20,6 +20,9 @@ sys.path.insert(0,str(ROOT/'relay'))
 import app as relay
 
 
+LEGACY = Path.home()/'.mobot/blink/session.json'
+
+
 class Monitor:
     def __init__(self, home, folder, demo=False):
         self.home = home
@@ -143,7 +146,7 @@ class Monitor:
 
     def status(self):
         clips = self.archive.clips()
-        return dict(phase='live' if self.frame and time.time()-self.last<5 else self.phase,
+        return dict(legacy=not self.demo and LEGACY.is_file(),phase='live' if self.frame and time.time()-self.last<5 else self.phase,
             message=self.message, name=self.name, demo=self.demo, record=self.record,
             cameras=list(self.blink.cameras) if self.blink and self.phase=='choose' else [],
             limit=self.limit, sensitivity=self.sensitivity, event=self.event,
@@ -159,6 +162,10 @@ class Monitor:
         self.message = ''
         if op=='quit':
             self.done.set()
+        elif op=='import' and self.phase=='login' and not self.demo:
+            data = json.loads(LEGACY.read_text())
+            data.pop('password',None)
+            await self.connect(data)
         elif op=='login' and self.phase=='login':
             await self.connect(dict(username=d['email'].strip(),password=d['password']))
         elif op=='code' and self.phase=='code':
@@ -250,13 +257,15 @@ async def serve(state):
             'Content-Security-Policy':"default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"})
     api = web.Application(client_max_size=8192)
     api.on_response_prepare.append(headers)
-    api.router.add_route('*','/{key}/{path}',handle)
+    api.router.add_route('*','/{key}/{path:[^/]*}',handle)
     runner = web.AppRunner(api,access_log=None)
     await runner.setup()
     site = web.TCPSite(runner,'127.0.0.1',0)
     await site.start()
     host = '127.0.0.1:'+str(runner.addresses[0][1])
     url = f'http://{host}/{key}/'
+    link = state.home/'dashboard.url'
+    link.write_text(url)
     if sys.stdout:
         print(url,flush=True)
     if '--headless' not in sys.argv:
@@ -275,6 +284,7 @@ async def serve(state):
                     state.message = '请重新登录 Blink'
         await state.done.wait()
     finally:
+        link.unlink(missing_ok=True)
         maint.cancel()
         await runner.cleanup()
         await state.stop()
@@ -287,4 +297,16 @@ if __name__=='__main__':
     logging.disable(logging.CRITICAL)
     demo = '--demo' in sys.argv
     base = Path(tempfile.mkdtemp()) if demo else Path.home()
-    asyncio.run(serve(Monitor(base/'.camforfree',base/'blink',demo)))
+    monitor = Monitor(base/'.camforfree',base/'blink',demo)
+    if os.name=='posix':
+        import fcntl
+        lock = (monitor.home/'running').open('a')
+        try:
+            fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError:
+            import re
+            url = (monitor.home/'dashboard.url').read_text()
+            if re.fullmatch(r'http://127[.]0[.]0[.]1:[0-9]+/[A-Za-z0-9_-]+/',url):
+                webbrowser.open(url)
+            sys.exit()
+    asyncio.run(serve(monitor))
