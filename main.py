@@ -1,0 +1,290 @@
+import asyncio
+import contextlib
+import json
+import logging
+import os
+from pathlib import Path
+import secrets
+import subprocess
+import sys
+import tempfile
+import time
+import webbrowser
+from datetime import datetime
+
+from aiohttp import web, ClientSession, ClientTimeout
+from recorder import Archive, GB, capture
+
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0,str(ROOT/'relay'))
+import app as relay
+
+
+class Monitor:
+    def __init__(self, home, folder, demo=False):
+        self.home = home
+        self.home.mkdir(parents=True, exist_ok=True, mode=0o700)
+        self.archive = Archive(folder)
+        self.settings = home/'settings.json'
+        cfg = json.loads(self.settings.read_text()) if self.settings.exists() else {}
+        self.name = cfg.get('camera','')
+        self.limit = cfg.get('limit',20)
+        self.record = cfg.get('record',True)
+        self.sensitivity = cfg.get('sensitivity',.035)
+        self.demo = demo
+        self.frame = self.client = self.blink = self.task = None
+        self.last = self.event = 0
+        self.phase = 'demo' if demo else 'login'
+        self.message = ''
+        self.done = asyncio.Event()
+        self.lock = asyncio.Lock()
+        relay.STATE = home/'session.json'
+        relay.save_auth = self.save
+
+    def save(self, blink):
+        data = dict(blink.auth.login_attributes)
+        data.pop('password',None)
+        relay.atomic_json(relay.STATE,data)
+
+    def configure(self):
+        relay.atomic_json(self.settings,dict(camera=self.name,limit=self.limit,
+            record=self.record,sensitivity=self.sensitivity))
+
+    async def connect(self, data=None, code=None):
+        if code:
+            ok = await self.blink.send_2fa_code(code)
+        else:
+            if self.client:
+                await self.client.close()
+            self.client = ClientSession(timeout=ClientTimeout(total=45))
+            self.blink = relay.Blink(session=self.client)
+            self.blink.auth = relay.Auth(data,no_prompt=True,session=self.client,
+                                        callback=lambda:self.save(self.blink))
+            try:
+                ok = await self.blink.start()
+            except relay.BlinkTwoFARequiredError:
+                self.phase = 'code'
+                return
+        if not ok or not self.blink.available:
+            raise ValueError('login')
+        self.save(self.blink)
+        names = list(self.blink.cameras)
+        if not names:
+            raise ValueError('camera')
+        if len(names)==1:
+            self.name = names[0]
+        if self.name in names:
+            self.configure()
+            self.start()
+        else:
+            self.phase = 'choose'
+
+    def start(self):
+        self.phase = 'connecting'
+        self.task = asyncio.create_task(self.run())
+
+    async def stop(self):
+        if self.task:
+            self.task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await self.task
+            self.task = None
+        self.phase = 'paused'
+        self.frame = None
+
+    async def run(self):
+        failures = 0
+        while True:
+            self.phase = 'connecting'
+            start = time.time()
+            try:
+                if self.record and not self.archive.prune(self.limit*GB)[1]:
+                    self.phase = 'full'
+                    await asyncio.sleep(15)
+                    continue
+                if self.demo:
+                    await capture(self,'demo')
+                else:
+                    camera = self.blink.cameras[self.name]
+                    original = await asyncio.wait_for(relay.open_live_session(camera),45)
+                    stream = relay.ReliableStream(original)
+                    await stream.start(host='127.0.0.1',port=0)
+                    jobs = [asyncio.create_task(stream.feed()),
+                            asyncio.create_task(capture(self,stream.url))]
+                    try:
+                        await asyncio.wait(jobs,return_when=asyncio.FIRST_COMPLETED)
+                    finally:
+                        for job in jobs:
+                            job.cancel()
+                        await asyncio.gather(*jobs,return_exceptions=True)
+                        stream.stop()
+            except (relay.BlinkTwoFARequiredError, NotImplementedError):
+                self.phase = 'login'
+                self.message = '请重新登录或检查机型是否支持 IMMIS'
+                return
+            except Exception as exc:
+                logging.warning('Stream interrupted (%s)',type(exc).__name__)
+            self.phase = 'retry'
+            failures = 0 if time.time()-start>45 else min(failures+1,6)
+            await asyncio.sleep(min(120,2**failures*2))
+
+    async def maintenance(self):
+        while True:
+            await asyncio.sleep(10)
+            if self.record and self.task and self.frame:
+                try:
+                    ok = self.archive.prune(self.limit*GB)[1]
+                except OSError:
+                    ok = False
+                if not ok:
+                    async with self.lock:
+                        await self.stop()
+                        self.start()
+
+    def status(self):
+        clips = self.archive.clips()
+        return dict(phase='live' if self.frame and time.time()-self.last<5 else self.phase,
+            message=self.message, name=self.name, demo=self.demo, record=self.record,
+            cameras=list(self.blink.cameras) if self.blink and self.phase=='choose' else [],
+            limit=self.limit, sensitivity=self.sensitivity, event=self.event,
+            used=round(sum(p.stat().st_size for p in clips)/GB,3),
+            folder=str(self.archive.folder),active=self.archive.active is not None,
+            clips=[dict(file=p.name, locked=p.with_suffix('.lock').exists(),
+                        motion=p.with_suffix('.motion').exists(),
+                        date=datetime.fromtimestamp(p.stat().st_mtime).strftime('%Y-%m-%d %H:%M:%S'))
+                   for p in reversed(clips) if p!=self.archive.active and p.stat().st_size>1024])
+
+    async def action(self,d):
+        op = d['op']
+        self.message = ''
+        if op=='quit':
+            self.done.set()
+        elif op=='login' and self.phase=='login':
+            await self.connect(dict(username=d['email'].strip(),password=d['password']))
+        elif op=='code' and self.phase=='code':
+            await self.connect(code=d['code'].strip())
+        elif op=='choose' and self.phase=='choose' and d['name'] in self.blink.cameras:
+            self.name = d['name']
+            self.configure()
+            self.start()
+        elif op=='logout':
+            await self.stop()
+            if self.client:
+                await self.client.close()
+            self.blink = None
+            relay.STATE.unlink(missing_ok=True)
+            self.name = ''
+            self.configure()
+            self.phase = 'login'
+        elif op=='switch' and self.blink:
+            await self.stop()
+            self.phase = 'choose'
+        elif op=='pause':
+            await self.stop()
+        elif op=='resume' and self.phase=='paused':
+            self.start()
+        elif op=='settings':
+            limit, threshold = int(d['limit']),float(d['sensitivity'])
+            if not 1<=limit<=5000 or not .001<=threshold<=1:
+                raise ValueError()
+            self.limit,self.sensitivity = limit,threshold
+            self.configure()
+        elif op=='record':
+            running = self.task is not None
+            await self.stop()
+            self.record = not self.record
+            self.configure()
+            if running:
+                self.start()
+        elif op=='snapshot' and self.frame:
+            path = self.archive.folder/datetime.now().strftime('photo-%Y%m%d-%H%M%S-%f.jpg')
+            path.write_bytes(self.frame)
+        elif op=='folder':
+            if sys.platform=='win32':
+                os.startfile(self.archive.folder)
+            else:
+                subprocess.Popen(['open' if sys.platform=='darwin' else 'xdg-open',str(self.archive.folder)])
+        elif op=='protect':
+            p = self.archive.folder/d['file']
+            if p not in self.archive.clips():
+                raise ValueError()
+            marker = p.with_suffix('.lock')
+            if marker.exists():
+                marker.unlink()
+            else:
+                marker.touch()
+        else:
+            raise ValueError()
+
+
+async def serve(state):
+    key = secrets.token_urlsafe(32)
+    async def handle(req):
+        if req.host!=host or req.match_info['key']!=key:
+            raise web.HTTPNotFound()
+        path = req.match_info['path']
+        if req.method=='POST':
+            if req.headers.get('Origin')!='http://'+host or path!='action':
+                raise web.HTTPForbidden()
+            async with state.lock:
+                try:
+                    await state.action(await req.json())
+                except Exception as exc:
+                    logging.warning('Request failed (%s)',type(exc).__name__)
+                    return web.json_response({'error':'操作失败，请检查网络、登录信息或存储空间'},status=400)
+            return web.json_response({})
+        if path=='':
+            return web.Response(text=(ROOT/'index.html').read_text(encoding='utf8'),content_type='text/html')
+        if path=='status':
+            return web.json_response(state.status())
+        if path=='preview' and state.frame:
+            return web.Response(body=state.frame,content_type='image/jpeg')
+        p = state.archive.folder/path
+        if p in state.archive.clips() and p!=state.archive.active:
+            return web.FileResponse(p)
+        raise web.HTTPNotFound()
+
+    async def headers(req,res):
+        res.headers.update({'Cache-Control':'no-store','Referrer-Policy':'no-referrer',
+            'X-Frame-Options':'DENY','Cross-Origin-Resource-Policy':'same-origin',
+            'Content-Security-Policy':"default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"})
+    api = web.Application(client_max_size=8192)
+    api.on_response_prepare.append(headers)
+    api.router.add_route('*','/{key}/{path}',handle)
+    runner = web.AppRunner(api,access_log=None)
+    await runner.setup()
+    site = web.TCPSite(runner,'127.0.0.1',0)
+    await site.start()
+    host = '127.0.0.1:'+str(runner.addresses[0][1])
+    url = f'http://{host}/{key}/'
+    if sys.stdout:
+        print(url,flush=True)
+    if '--headless' not in sys.argv:
+        webbrowser.open(url)
+    maint = asyncio.create_task(state.maintenance())
+    try:
+        async with state.lock:
+            if state.demo:
+                state.start()
+            elif relay.STATE.exists():
+                state.phase = 'connecting'
+                try:
+                    await state.connect(json.loads(relay.STATE.read_text()))
+                except Exception:
+                    state.phase = 'login'
+                    state.message = '请重新登录 Blink'
+        await state.done.wait()
+    finally:
+        maint.cancel()
+        await runner.cleanup()
+        await state.stop()
+        if state.client:
+            await state.client.close()
+
+
+if __name__=='__main__':
+    os.umask(0o077)
+    logging.disable(logging.CRITICAL)
+    demo = '--demo' in sys.argv
+    base = Path(tempfile.mkdtemp()) if demo else Path.home()
+    asyncio.run(serve(Monitor(base/'.camforfree',base/'blink',demo)))

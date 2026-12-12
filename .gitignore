@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+.DS_Store
+*.spec
+build/
+dist/
+*.mp4
+*.jpg
+*.json
+*.log
+*.zip
