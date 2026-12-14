@@ -287,6 +287,8 @@ async def serve(state):
             return web.Response(text=(ROOT/'index.html').read_text(encoding='utf8'),content_type='text/html')
         if path=='locales':
             return web.json_response(LANGUAGES)
+        if path=='logo.png':
+            return web.FileResponse(ROOT/'assets'/'CamForFree.png')
         if path=='status':
             return web.json_response(state.status())
         if path=='preview' and state.frame:

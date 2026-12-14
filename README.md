@@ -1,3 +1,5 @@
+<img src="assets/CamForFree.png" width="96" alt="CamForFree">
+
 # CamForFree 1.2
 
 **Created and designed by gandl.**
@@ -25,7 +27,7 @@ Download [the source ZIP](https://github.com/gandlsuperuser/camforfree/archive/r
 
 1. Install **64-bit Python 3.13** from [python.org for Windows](https://www.python.org/downloads/windows/). Include pip and the Python launcher. Enable **Add Python to PATH** if offered.
 2. Open a new Command Prompt. Run `py -3.13 --version` or `python --version` and confirm Python 3.13.x.
-3. In File Explorer, select **Extract All** on the ZIP. Open the extracted folder and double-click **Start Windows.cmd**. The first run creates a private environment in `.venv-win` and installs dependencies. No separate FFmpeg or OBS install is needed.
+3. In File Explorer, select **Extract All** on the ZIP. Open the extracted folder and double-click **Start Windows.cmd**. The first run creates a private environment in `.venv-win` and installs dependencies. On a normal launch, the app creates a CamForFree desktop shortcut with the CF icon when the local Desktop folder is available. Keep the extracted folder in place. No separate FFmpeg or OBS install is needed.
 4. Keep the command window open while recording. Your default browser opens automatically. Use the same launcher for subsequent starts.
 5. To check the installation without connecting a camera, open Command Prompt in the extracted folder and run `"Start Windows.cmd" --test`. To explore the dashboard with synthetic video use `"Start Windows.cmd" --demo`. Quit the demo before connecting your camera.
 

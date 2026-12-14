@@ -25,6 +25,7 @@ if /i "%~1"=="--demo" (
   "%VENV%" main.py --demo || goto fail
   exit /b 0
 )
+"%VENV%" -I -B windows_shortcut.py
 "%VENV%" main.py || goto fail
 exit /b 0
 :test

@@ -17,6 +17,7 @@ try:
             return response.read()
     def action(op, **kw):
         fetch('action',json.dumps(dict(op=op,**kw)).encode())
+    assert fetch('logo.png').startswith(b'\x89PNG')
     assert b'CamForFree' in fetch('')
     assert len(json.loads(fetch('locales')))==16
     for _ in range(40):

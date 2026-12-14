@@ -83,6 +83,13 @@ def plan(root, home, mac):
         if safe(spec,root) and spec.is_file() and "name='CamForFree'" in spec.read_text(errors='replace'):
             add(spec,root)
     env = root/('.venv' if mac else '.venv-win')
+    if not mac:
+        shortcut = home/'Desktop/CamForFree.lnk'
+        marker = env/'shortcut.sha256'
+        if safe(marker,root) and marker.is_file() and marker.stat().st_size == 64:
+            digest = marker.read_text(errors='replace')
+            if safe(shortcut,home) and matches(shortcut,digest):
+                add(shortcut,home,digest)
     if safe(env/'pyvenv.cfg',root) and (env/'pyvenv.cfg').is_file():
         marker = env/('bin/python' if mac else 'Scripts/python.exe')
         if marker.is_file():

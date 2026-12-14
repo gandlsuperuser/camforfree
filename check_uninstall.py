@@ -23,8 +23,13 @@ with tempfile.TemporaryDirectory() as tmp:
         shutil.copy2(source/name,root/name)
     shutil.copy2(source/'uninstall-files.txt',root)
     windows = os.name=='nt'
+    shortcut = home/'Desktop/CamForFree.lnk'
     venv = root/('.venv-win' if windows else '.venv')
     subprocess.run([base,'-m','venv','--without-pip',str(venv)],env=env,check=True)
+    if windows:
+        shortcut.parent.mkdir(exist_ok=True)
+        subprocess.run([base,'-I','-B','windows_shortcut.py'],cwd=root,env=env,check=True)
+        assert shortcut.is_file() and (venv/'shortcut.sha256').is_file()
     launcher = ['cmd.exe','/d','/c','call "Uninstall Windows.cmd"'] if windows else ['bash','Uninstall Mac.command']
     state=home/'.camforfree'
     state.mkdir()
@@ -39,6 +44,7 @@ with tempfile.TemporaryDirectory() as tmp:
     run('cancel')
     assert venv.is_dir() and (root/'main.py').exists()
     run('UNINSTALL')
+    assert not shortcut.exists()
     assert not venv.exists() and not state.exists()
     assert video.read_bytes()==b'keep'
     assert [p.name for p in root.iterdir()]==['my-file.txt'],list(root.iterdir())
