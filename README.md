@@ -73,6 +73,20 @@ When the limit is exceeded or free space runs low, CamForFree deletes the oldest
 
 Recordings and session tokens are stored **unencrypted** under your user profile. The app saves session information in `~/.camforfree` and excludes your password from its session file. Sign out to remove the local session. This does not delete recordings. Use only cameras you are authorized to access, with appropriate consent for video and audio.
 
+## Uninstall CamForFree
+
+Keep the extracted folder until you uninstall. Run the file for your computer from that folder, with Python still installed.
+
+| System | Double-click |
+|---|---|
+| macOS | **Uninstall Mac.command** |
+| Windows | **Uninstall Windows.cmd** |
+
+1. Review the removal list. Press Enter to cancel, or type **UNINSTALL** and press Enter to confirm. To preview without a prompt, run the launcher with `--preview`.
+2. The uninstaller asks the local recorder to quit and waits for it to finish the current clip. If it cannot close the app, select **Quit app** in the dashboard and retry. Close any separate demo windows first.
+3. It removes recognized CamForFree app bundles, the dedicated environment in this installation, and the current user's saved CamForFree session and settings. This signs you out locally and resets preferences shared by other copies. It keeps system Python, your Blink account, recordings and snapshots in `~/blink` or `%USERPROFILE%\blink`.
+4. In an extracted release, unchanged distribution files are removed too. Your own files, changed source files, Git checkouts and the downloaded ZIP remain. You can discard the empty extraction folder. If you moved the Mac app outside the supported locations, remove that copy separately.
+
 ## Troubleshooting
 
 - **Stuck on Reconnecting** — close other Live View sessions, verify power and internet, then pause and resume. Sign out and sign in again if requested.

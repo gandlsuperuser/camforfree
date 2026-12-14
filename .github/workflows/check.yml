@@ -1,7 +1,7 @@
 name: Recorder validation
 on:
   push:
-    branches: [main]
+    branches: [main, codex/uninstall]
   workflow_dispatch:
 permissions:
   contents: read
@@ -26,3 +26,18 @@ jobs:
         working-directory: CamForFree Test
         shell: cmd
         run: call "Start Windows.cmd" --test
+      - name: Test uninstall in a temporary profile
+        working-directory: CamForFree Test
+        run: python check_uninstall.py
+  mac-uninstall:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m unittest -v test_uninstall
+      - run: python check_uninstall.py
