@@ -1,7 +1,7 @@
 name: Recorder validation
 on:
   push:
-    branches: [main, codex/wifi-settings]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read

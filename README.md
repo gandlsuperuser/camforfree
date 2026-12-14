@@ -1,4 +1,4 @@
-# CamForFree Wi-Fi 1.2
+# CamForFree 1.2
 
 **For education and research purposes only. Commercial use is prohibited.**
 Read the [license](LICENSE) before installing. CamForFree is an independent, unofficial project. It is not affiliated with Blink or Amazon.
@@ -83,4 +83,4 @@ Recordings and session tokens are stored **unencrypted** under your user profile
 
 ## Licensing and credits
 
-CamForFree Wi-Fi 1.2 is source-available for noncommercial education and research only. Earlier MIT-licensed code retains its [original license](LICENSE-MIT-legacy). Third-party materials retain their own licenses. This repository includes selected files from [Blink Camera Relay](https://github.com/centauri/blink-camera-relay/tree/7e749c10faff4ff752de7206bf19d733266a647c) and its adapted BlinkPy client. See [relay license](relay/LICENSE), [BlinkPy license](relay/BlinkPy-LICENSE.md), [notices](relay/NOTICE), [upstream provenance](relay/THIRD-PARTY.md) and [certificate provenance](relay/certificates/PROVENANCE.txt). Installers obtain dependencies separately. Check applicable redistribution requirements before sharing builds.
+CamForFree 1.2 is source-available for noncommercial education and research only. Earlier MIT-licensed code retains its [original license](LICENSE-MIT-legacy). Third-party materials retain their own licenses. This repository includes selected files from [Blink Camera Relay](https://github.com/centauri/blink-camera-relay/tree/7e749c10faff4ff752de7206bf19d733266a647c) and its adapted BlinkPy client. See [relay license](relay/LICENSE), [BlinkPy license](relay/BlinkPy-LICENSE.md), [notices](relay/NOTICE), [upstream provenance](relay/THIRD-PARTY.md) and [certificate provenance](relay/certificates/PROVENANCE.txt). Installers obtain dependencies separately. Check applicable redistribution requirements before sharing builds.
