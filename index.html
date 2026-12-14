@@ -15,11 +15,22 @@ dialog::backdrop{background:#03070cc7;backdrop-filter:blur(5px)}
 #deviceInfo{margin-block:16px}#list button:first-child{text-align:start}#warn{color:#ffbe87}
 @media(max-width:480px){#choices{grid-template-columns:repeat(2,1fr)}#clock{display:none}#prefs{padding:15px}#prefs .pair{gap:9px}#list div{flex-wrap:wrap}}
 .credit{margin-top:12px;padding-top:12px;border-top:1px solid #293038;color:#a6b2c1}.credit strong{color:#80e4c6}
+#invite{padding:24px}#invite input{width:100%;margin:12px 0}#share.on{background:#693129;color:white}#endShare{color:#ffb89d}
 </style>
 <header><b><img src="logo.png" width="38" height="38" alt=""> CamForFree</b><small id="clock" class="push"></small>
+<button id="share" hidden></button>
 <button id="settings" disabled>⚙ <span data-t="settings">Settings</span></button>
 <button id="logout" hidden data-t="logout"></button><button id="quit" data-t="quit"></button></header>
 <div id="note" role="status"></div>
+<dialog id="invite">
+<div class="row"><b id="shareTitle"></b><button class="push" id="closeShare" aria-label="Close">×</button></div>
+<p id="shareInfo"></p>
+<div id="shareSetup"><select id="minutes" aria-label="Minutes"><option>5</option><option selected>15</option><option>30</option></select> min
+<button class="primary" id="startShare"></button></div>
+<p id="shareStatus" role="status"></p>
+<input id="guestLink" readonly dir="ltr" aria-label="Guest link" hidden>
+<div class="row"><button id="copyShare" hidden></button><button id="endShare" hidden></button></div>
+</dialog>
 <dialog id="modal" aria-labelledby="heading"><form id="prefs">
 <h2 id="heading" data-t="settings"></h2>
 <label><span data-t="language"></span> · Language<select id="language"></select></label>
@@ -107,6 +118,40 @@ async function act(op,data={}){
  return true
  }catch{say('error');return false}finally{busy=false}
 }
+const shareText=(zh,en)=>lang.startsWith('zh')?zh:en
+$('share').onclick=()=>$('invite').showModal()
+$('closeShare').onclick=()=>$('invite').close()
+$('startShare').onclick=()=>act('share',{minutes:Number($('minutes').value)})
+$('endShare').onclick=()=>act('unshare')
+$('copyShare').onclick=async()=>{
+ const field=$('guestLink')
+ field.select()
+ try{await navigator.clipboard.writeText(field.value);$('copyShare').textContent=shareText('已复制','Copied')}
+ catch{$('copyShare').textContent=shareText('请手动复制','Copy manually')}
+}
+function drawShare(s){
+ const a=s.share,z=shareText
+ if(!a)return
+ show('share',a.busy||s.phase==='live')
+ $('share').classList.toggle('on',a.busy)
+ $('share').textContent=a.busy?z('● 分享中','● Sharing'):z('分享画面','Share live')
+ $('shareTitle').textContent=z('远程观看','Remote viewing')
+ $('shareInfo').textContent=z('通过 Cloudflare 临时隧道分享实时预览，无声音、回放或控制权限。任何持有完整链接的人都能观看并截图。只发给信任的人。关闭此窗口不会停止分享。','Cloudflare Quick Tunnel shares the live preview only. No audio, recordings or controls. Anyone with the full link can watch and take screenshots. Closing this dialog keeps sharing active.')
+ $('startShare').textContent=z('开始分享','Start sharing')
+ $('startShare').disabled=s.phase!=='live'
+ $('endShare').textContent=z('停止分享','Stop sharing')
+ show('shareSetup',!a.busy);show('endShare',a.busy)
+ show('copyShare',!!a.url);show('guestLink',!!a.url)
+ if($('guestLink').value!==(a.url||'')){
+  $('guestLink').value=a.url||''
+  $('copyShare').textContent=z('复制链接','Copy link')
+ }
+ $('shareStatus').textContent=a.error==='limited'?z('Cloudflare 暂时限流，请稍后重试。','Cloudflare is rate limiting connections. Try again later.'):
+ a.error?z('连接失败，请检查网络后重试','Could not connect. Check internet and retry.'):
+ a.url?z('剩余 ','Time left ')+Math.floor(a.seconds/60)+':'+String(a.seconds%60).padStart(2,'0'):
+ a.busy?z('正在准备安全连接，首次使用需下载连接工具…','Preparing secure link. First use downloads the connector…'):
+ z('分享已关闭','Sharing off')
+}
 $('disconnect').onclick=()=>{back();act('disconnect')}
 $('lan').onsubmit=async e=>{
  e.preventDefault()
@@ -139,6 +184,7 @@ function render(){
 }
 function draw(){
  const s=state
+ drawShare(s)
  $('clock').textContent=date(Date.now())
  for(const id of ['login','code','choose'])show(id,s.phase===id)
  show('legacy',s.legacy);show('logout',!s.demo&&!s.lan&&s.phase!=='login')

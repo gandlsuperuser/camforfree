@@ -13,6 +13,7 @@ import webbrowser
 from datetime import datetime
 
 from aiohttp import web, ClientSession, ClientTimeout
+from sharing import LiveShare
 from recorder import Archive, GB, capture
 
 ROOT = Path(__file__).resolve().parent
@@ -50,6 +51,7 @@ class Monitor:
         self.seconds = cfg.get('seconds',60)
         self.reserve = cfg.get('reserve',2)
         self.language = cfg.get('language','en')
+        self.share = LiveShare(self)
         self.lan = None
         self.demo = demo
         self.frame = self.client = self.blink = self.task = None
@@ -105,6 +107,7 @@ class Monitor:
         self.task = asyncio.create_task(self.run())
 
     async def stop(self):
+        await self.share.stop()
         if self.task:
             self.task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
@@ -145,6 +148,7 @@ class Monitor:
                         await asyncio.gather(*jobs,return_exceptions=True)
                         stream.stop()
             except (relay.BlinkTwoFARequiredError, NotImplementedError):
+                await self.share.stop()
                 self.phase = 'login'
                 self.message = '请重新登录或检查机型是否支持 IMMIS'
                 return
@@ -175,7 +179,7 @@ class Monitor:
         if self.archive.active:
             with contextlib.suppress(OSError):
                 size = self.archive.active.stat().st_size
-        return dict(lan=bool(self.lan),partBytes=size,version='1.2',legacy=not self.demo and LEGACY.is_file(),phase='live' if self.frame and time.time()-self.last<5 else self.phase,
+        return dict(share=self.share.info(),lan=bool(self.lan),partBytes=size,version='1.2',legacy=not self.demo and LEGACY.is_file(),phase='live' if self.frame and time.time()-self.last<5 else self.phase,
             message=self.message if self.phase!='connecting' else '', name=self.name, demo=self.demo, record=self.record,
             cameras=list(self.blink.cameras) if self.blink and self.phase=='choose' else [],
             limit=self.limit, sensitivity=self.sensitivity, event=self.event,
@@ -192,6 +196,10 @@ class Monitor:
         self.message = ''
         if op=='quit':
             self.done.set()
+        elif op=='share':
+            self.share.start(d['minutes'])
+        elif op=='unshare':
+            await self.share.stop()
         elif op=='lan' and not self.demo and self.phase=='login':
             self.lan = lan_source(d['url'].strip())
             self.start()

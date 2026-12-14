@@ -116,3 +116,11 @@ Keep the extracted folder until you uninstall. Run the file for your computer fr
 ## Licensing and credits
 
 CamForFree 1.2 is source-available. Its original 1.2 material is distributed under a proprietary license for noncommercial education and research only. Earlier MIT-licensed code retains its [original license](LICENSE-MIT-legacy). Third-party materials retain their own licenses. This repository includes selected files from [Blink Camera Relay](https://github.com/centauri/blink-camera-relay/tree/7e749c10faff4ff752de7206bf19d733266a647c) and its adapted BlinkPy client. See [relay license](relay/LICENSE), [BlinkPy license](relay/BlinkPy-LICENSE.md), [notices](relay/NOTICE), [upstream provenance](relay/THIRD-PARTY.md) and [certificate provenance](relay/certificates/PROVENANCE.txt). Installers obtain dependencies separately. Check applicable redistribution requirements before sharing builds.
+
+## Remote live sharing (beta)
+
+On macOS or Windows, select **Share live** while the camera is live, pick 5, 15 or 30 minutes and choose **Start sharing**. Send the complete link privately. Recipients open it in a current browser. No Blink account is needed to watch. The preview is silent, reduced resolution and low frame rate. It never includes the archive or recorder controls.
+
+Sharing is off by default. First use downloads a checksum-verified cloudflared connector from the official GitHub release. A [Cloudflare Quick Tunnel](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) serves a separate viewer. This temporary service can be rate limited or unavailable. It handles traffic metadata and delivers the viewer code. Preview frames are encrypted with AES-GCM, with the decryption key in the link fragment. Anyone with the full link can forward it or capture images.
+
+Closing a browser tab does not revoke the link. Click **Sharing → Stop sharing** to revoke it. Pausing, changing cameras, restarting capture or quitting also stops sharing. Keep the computer online and awake.

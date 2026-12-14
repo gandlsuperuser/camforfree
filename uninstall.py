@@ -94,7 +94,7 @@ def plan(root, home, mac):
         marker = env/('bin/python' if mac else 'Scripts/python.exe')
         if marker.is_file():
             add(env,root)
-    for name in ('session.json','settings.json','dashboard.url','running'):
+    for name in ('session.json','settings.json','dashboard.url','running','share-helper.bin'):
         path = home/'.camforfree'/name
         if safe(path,home) and path.is_file():
             add(path,home)
