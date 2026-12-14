@@ -180,12 +180,17 @@ def uninstall(root,home,mac,preview=False):
         return
     stop(state)
     dirs=set()
+    remove_launcher = False
     # Leave the uninstall scripts available if earlier cleanup fails.
     last = {'uninstall.py','Uninstall Mac.command','Uninstall Windows.cmd','uninstall-files.txt'}
     for path,base,digest in sorted(items,key=lambda item:item[0].name in last):
         if not safe(path,base) or not path.exists():
             continue
         if digest and not matches(path,digest):
+            continue
+        if os.name=='nt' and path==root/'Uninstall Windows.cmd':
+            # cmd.exe must finish reading the launcher before it can be deleted.
+            remove_launcher = True
             continue
         if path.is_dir():
             shutil.rmtree(path)
@@ -200,6 +205,7 @@ def uninstall(root,home,mac,preview=False):
     with contextlib.suppress(OSError):
         state.rmdir()
     print('CamForFree removed. Your recordings are still in',home/'blink')
+    return remove_launcher
 
 
 if __name__=='__main__':
@@ -207,7 +213,8 @@ if __name__=='__main__':
     parser.add_argument('--preview',action='store_true')
     args=parser.parse_args()
     try:
-        uninstall(Path(__file__).resolve().parent,Path.home(),sys.platform=='darwin',args.preview)
+        if uninstall(Path(__file__).resolve().parent,Path.home(),sys.platform=='darwin',args.preview):
+            sys.exit(10)  # ask the Windows launcher to remove itself as its last action
     except (EOFError,KeyboardInterrupt):
         sys.exit('Stopped.')
     except (OSError,ValueError,RuntimeError,http.client.HTTPException) as exc:

@@ -13,12 +13,10 @@ if errorlevel 1 (
 )
 set "CHECK="
 if /i "%~1"=="--preview" set "CHECK=--preview"
-(
-  %PY% -I -B uninstall.py %CHECK%
-  if errorlevel 1 (
-    if not defined CI pause
-    exit /b 1
-  )
-  if not defined CI pause
-  exit /b 0
-)
+%PY% -I -B uninstall.py %CHECK%
+set "RESULT=%errorlevel%"
+if not defined CI pause
+if "%RESULT%"=="10" goto remove
+exit /b %RESULT%
+:remove
+(goto) 2>nul & del /q "%~f0"

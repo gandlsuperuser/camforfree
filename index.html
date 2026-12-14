@@ -13,6 +13,7 @@ dialog::backdrop{background:#03070cc7;backdrop-filter:blur(5px)}
 #choices input{position:absolute;opacity:0;inset:0;height:100%;margin:0}#choices label:has(:checked){border-color:#77dcc1;background:#183831;color:#8bf4d3}#choices label:focus-within{outline:2px solid white}#choices strong,#choices small{display:block}#choices strong{font-size:18px;margin-block:3px}
 #deviceInfo{margin-block:16px}#list button:first-child{text-align:start}#warn{color:#ffbe87}
 @media(max-width:480px){#choices{grid-template-columns:repeat(2,1fr)}#clock{display:none}#prefs{padding:15px}#prefs .pair{gap:9px}#list div{flex-wrap:wrap}}
+.credit{margin-top:12px;padding-top:12px;border-top:1px solid #293038;color:#a6b2c1}.credit strong{color:#80e4c6}
 </style>
 <header><b><i></i> CamForFree</b><small id="clock" class="push"></small>
 <button id="settings" disabled>⚙ <span data-t="settings">Settings</span></button>
@@ -49,7 +50,10 @@ dialog::backdrop{background:#03070cc7;backdrop-filter:blur(5px)}
 <article id="deviceInfo"><div class="row"><strong id="usage"></strong><small id="preset"></small><button class="push" id="folder" data-t="folder"></button></div>
 <progress id="bar"></progress><small id="folderText" dir="ltr"></small></article></section>
 <aside><h3 data-t="archive"></h3><div class="row"><input type="date" id="date"><button id="clear" data-t="all"></button></div><p><label><input type="checkbox" id="motion"><span data-t="motion"></span></label>　<label><input type="checkbox" id="locked"><span data-t="locked"></span></label></p><div id="list"></div></aside></main>
-<footer data-t="background"></footer>
+<footer>
+<div data-t="background"></div>
+<div class="credit" lang="en" dir="ltr">Created and designed by <strong>gandl</strong> · Proprietary license · Noncommercial education and research only</div>
+</footer>
 <script>
 const $=id=>document.getElementById(id),show=(id,on)=>$(id).hidden=!on
 let state,playing='',prev='',busy=false,dict,lang,loading=false,seq=0,closed=false
