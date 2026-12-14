@@ -20,8 +20,8 @@ mkdir -p "$HOME/Applications"
 DEST="$HOME/Applications/CamForFree.app"
 if test -e "$DEST"; then
   echo "Existing install kept. Opening the new build in dist."
-  DEST="$PWD/dist/CamForFree.app"
+  DEST="$PWD/dist/1.2/CamForFree.app"
 else
-  ditto dist/CamForFree.app "$DEST"
+  ditto dist/1.2/CamForFree.app "$DEST"
 fi
 open "$DEST"

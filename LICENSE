@@ -1,21 +1,26 @@
-MIT License
-
+CamForFree Educational and Research License 1.0
 Copyright (c) 2026 CamForFree contributors
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+FOR EDUCATION AND RESEARCH PURPOSES ONLY. NO COMMERCIAL USE.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+This license applies to original CamForFree material distributed under these
+terms, starting with CamForFree Wi-Fi 1.2. Subject to these terms, you may
+use, study, copy, modify and redistribute this material solely for
+noncommercial education and research. Keep this license and all copyright
+notices with every copy or substantial portion, including modified versions.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+Commercial use is prohibited without separate written permission from the
+relevant copyright holders. This includes sale, paid services, commercial
+deployment, and integration into commercial products. All rights not
+expressly granted are reserved.
+
+Earlier CamForFree code made available under MIT remains available on its
+original terms. See LICENSE-MIT-legacy. Third-party code and dependencies
+remain subject to their own licenses, including relay/LICENSE and
+relay/BlinkPy-LICENSE.md. These terms do not restrict rights independently
+granted under those licenses or applicable law.
+
+THE MATERIAL IS PROVIDED "AS IS", WITHOUT WARRANTIES OF ANY KIND, EXPRESS
+OR IMPLIED, INCLUDING MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. TO THE EXTENT PERMITTED BY LAW, THE AUTHORS AND COPYRIGHT
+HOLDERS ARE NOT LIABLE FOR CLAIMS OR DAMAGES ARISING FROM ITS USE.

@@ -41,21 +41,25 @@ class Archive:
 
 # Maximum width, frame rate, H.264 CRF and AAC bitrate.
 PROFILES = {'eco': (854, 10, 30, '48k'), 'balanced': (1280, 12, 26, '64k'),
-            'high': (1920, 15, 23, '96k')}
+            'high': (1920, 15, 23, '96k'), '2k': (2560, None, 21, '128k')}
 
 
-def command(source, prefix, seconds=60, quality='high'):
+def command(source, prefix, seconds=60, quality='2k'):
     width, fps, crf, audio = PROFILES[quality]
-    args = [imageio_ffmpeg.get_ffmpeg_exe(), '-hide_banner', '-loglevel', 'error', '-nostdin']
+    args = [imageio_ffmpeg.get_ffmpeg_exe(), '-hide_banner', '-loglevel', 'error']
     if source == 'demo':
         args += ['-re','-f','lavfi','-i','testsrc2=size=1280x720:rate=15']
     else:
         args += ['-rw_timeout','25000000','-fflags','+genpts+discardcorrupt',
                  '-analyzeduration','6000000','-probesize','12000000','-f','mpegts','-i',source]
     if prefix:
+        # The 2K profile retains source cadence and never enlarges the input.
+        filters = f'scale=min({width}\\,iw):-2'
+        if fps:
+            filters += f',fps={fps}'
         args += ['-map','0:v:0','-map','0:a:0?','-c:a','aac','-b:a',audio,
-                 '-vf',f'scale=min({width}\\,iw):-2,fps={fps}','-pix_fmt','yuv420p',
-                 '-c:v','libx264','-preset','veryfast','-crf',str(crf),'-g',str(2*fps),
+                 '-vf',filters,'-fps_mode','vfr','-pix_fmt','yuv420p',
+                 '-c:v','libx264','-preset','veryfast','-crf',str(crf),'-g',str(2*(fps or 24)),
                  '-force_key_frames',f'expr:gte(t,n_forced*{seconds})',
                  '-f','segment','-segment_time',str(seconds),'-reset_timestamps','1',
                  '-segment_format_options','movflags=+frag_keyframe+empty_moov+default_base_moof',
@@ -80,7 +84,7 @@ async def capture(state, source, seconds=None):
     if state.record:
         prefix = datetime.now().strftime('cam-%Y%m%d-%H%M%S-') + uuid.uuid4().hex[:8]
     proc = await asyncio.create_subprocess_exec(*command(source,prefix,seconds,state.quality),
-        cwd=archive.folder, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+        cwd=archive.folder, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
         limit=4*1024*1024)
     previous = None
     check = 0
@@ -99,15 +103,12 @@ async def capture(state, source, seconds=None):
                     if archive.active:
                         archive.active.with_suffix('.motion').touch()
     finally:
-        if proc.returncode is None:
-            try:
-                proc.terminate()
-            except ProcessLookupError:
-                pass
+        # Give FFmpeg a chance to finalize the last MP4 on Windows too.
         try:
-            await asyncio.wait_for(proc.communicate(), 6)
+            await asyncio.wait_for(proc.communicate(b'q' if proc.returncode is None else None), 5)
         except asyncio.TimeoutError:
-            proc.kill()
+            if proc.returncode is None:
+                proc.kill()
             await proc.communicate()
         archive.active = None
         state.frame = None

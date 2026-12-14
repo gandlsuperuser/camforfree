@@ -11,8 +11,9 @@ class Preferences(unittest.IsolatedAsyncioTestCase):
         with tempfile.TemporaryDirectory() as path:
             h = Path(path)
             state = Monitor(h,h/'videos',True)
+            self.assertEqual((state.language,state.quality),('en','2k'))
             options = dict(op='settings',limit=25,sensitivity=.01,seconds=60,
-                           reserve=5,quality='high',language='ar')
+                           reserve=5,quality='2k',language='ar')
             state.start()
             try:
                 initial=state.task

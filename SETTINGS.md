@@ -1,9 +1,10 @@
-# CamForFree Wi-Fi 1.1
+# CamForFree Wi-Fi 1.2
 
 Open Settings in the header. The interface defaults to Simplified Chinese and offers 16 locales. Each language can be previewed before saving. Cancel discards edits. Settings are shared across cameras on this Mac.
 
 | Local recording | Maximum width | Frames/s | H.264 CRF | AAC if available |
 |---|---:|---:|---:|---:|
+| Source (2K) | 2560 | Source cadence | 21 | 128 kb/s |
 | High | 1920 | 15 | 23 | 96 kb/s |
 | Balanced | 1280 | 12 | 26 | 64 kb/s |
 | Save space | 854 | 10 | 30 | 48 kb/s |

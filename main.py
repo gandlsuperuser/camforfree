@@ -41,15 +41,15 @@ class Monitor:
         self.home.mkdir(parents=True, exist_ok=True, mode=0o700)
         self.archive = Archive(folder)
         self.settings = home/'settings.json'
-        cfg = json.loads(self.settings.read_text()) if self.settings.exists() else {}
+        cfg = json.loads(self.settings.read_text(encoding='utf-8')) if self.settings.exists() else {}
         self.name = cfg.get('camera','')
         self.limit = cfg.get('limit',20)
         self.record = cfg.get('record',True)
         self.sensitivity = cfg.get('sensitivity',.035)
-        self.quality = cfg.get('quality','high')
+        self.quality = cfg.get('quality','2k')
         self.seconds = cfg.get('seconds',60)
         self.reserve = cfg.get('reserve',2)
-        self.language = cfg.get('language','zh-CN')
+        self.language = cfg.get('language','en')
         self.demo = demo
         self.frame = self.client = self.blink = self.task = None
         self.last = self.event = 0
@@ -168,7 +168,7 @@ class Monitor:
 
     def status(self):
         clips = self.archive.clips()
-        return dict(legacy=not self.demo and LEGACY.is_file(),phase='live' if self.frame and time.time()-self.last<5 else self.phase,
+        return dict(version='1.2',legacy=not self.demo and LEGACY.is_file(),phase='live' if self.frame and time.time()-self.last<5 else self.phase,
             message=self.message if self.phase!='connecting' else '', name=self.name, demo=self.demo, record=self.record,
             cameras=list(self.blink.cameras) if self.blink and self.phase=='choose' else [],
             limit=self.limit, sensitivity=self.sensitivity, event=self.event,
@@ -186,7 +186,7 @@ class Monitor:
         if op=='quit':
             self.done.set()
         elif op=='import' and self.phase=='login' and not self.demo:
-            data = json.loads(LEGACY.read_text())
+            data = json.loads(LEGACY.read_text(encoding='utf-8'))
             data.pop('password',None)
             await self.connect(data)
         elif op=='login' and self.phase=='login':
@@ -321,7 +321,7 @@ async def serve(state):
             elif relay.STATE.exists():
                 state.phase = 'connecting'
                 try:
-                    await state.connect(json.loads(relay.STATE.read_text()))
+                    await state.connect(json.loads(relay.STATE.read_text(encoding='utf-8')))
                 except Exception:
                     state.phase = 'login'
                     state.message = '请重新登录 Blink'
@@ -341,14 +341,19 @@ if __name__=='__main__':
     demo = '--demo' in sys.argv
     base = Path(tempfile.mkdtemp()) if demo else Path.home()
     monitor = Monitor(base/'.camforfree',base/'blink',demo)
-    if os.name=='posix':
-        import fcntl
-        lock = (monitor.home/'running').open('a')
+    if os.name in ('posix','nt'):
+        lock = (monitor.home/'running').open('a+b')
         try:
-            fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        except BlockingIOError:
+            if os.name=='nt':
+                import msvcrt
+                lock.seek(0)
+                msvcrt.locking(lock.fileno(),msvcrt.LK_NBLCK,1)
+            else:
+                import fcntl
+                fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except (BlockingIOError, PermissionError):
             import re
-            url = (monitor.home/'dashboard.url').read_text()
+            url = (monitor.home/'dashboard.url').read_text(encoding='utf-8')
             if re.fullmatch(r'http://127[.]0[.]0[.]1:[0-9]+/[A-Za-z0-9_-]+/',url):
                 webbrowser.open(url)
             sys.exit()

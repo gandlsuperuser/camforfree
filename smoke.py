@@ -18,7 +18,14 @@ try:
     def action(op, **kw):
         fetch('action',json.dumps(dict(op=op,**kw)).encode())
     assert b'CamForFree' in fetch('')
-    time.sleep(5)
+    assert len(json.loads(fetch('locales')))==16
+    for _ in range(40):
+        if json.loads(fetch('status'))['phase']=='live':
+            break
+        time.sleep(.5)
+    state=json.loads(fetch('status'))
+    assert state['language']=='en' and state['quality']=='2k'
+    time.sleep(4)
     print(json.loads(fetch('status'))['phase'])
     assert fetch('preview').startswith(b'\xff\xd8')
     action('snapshot')

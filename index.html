@@ -1,5 +1,5 @@
-<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CamForFree · 本地监控</title>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CamForFree · Local recorder</title>
 <style>
 *{box-sizing:border-box}body{margin:auto;background:#0c1015;color:#edf1f5;font:14px/1.55 system-ui;max-width:1460px;padding:0 4vw}header,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{height:82px;border-bottom:1px solid #293038;margin-bottom:28px}b{font-size:21px;letter-spacing:-.6px}i{display:inline-block;width:15px;height:15px;background:#6ee1c1;border:4px solid #215247;border-radius:6px;vertical-align:middle;margin-right:7px}.push{margin-left:auto}small,label,p{color:#a6b2c1}button,input,select,a{font:inherit;color:inherit;border:1px solid #35404b;background:#1c242e;padding:9px 14px;border-radius:9px;cursor:pointer;text-decoration:none}button:hover,a:hover{border-color:#6ee1c1}button:disabled{opacity:.5}button.primary{background:#80e4c6;color:#082b23;font-weight:650}main{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px}article,aside,form{background:#141b23;border:1px solid #29323e;border-radius:16px;padding:20px}form{max-width:430px;margin:9vh auto}form input,form button,form select{display:block;width:100%;margin:12px 0}h2,h3{margin:0 0 15px}#screen{aspect-ratio:16/9;background:#05080c;border-radius:12px;overflow:hidden;display:grid;place-items:center;margin:16px 0;position:relative}img,video{width:100%;height:100%;object-fit:contain;position:absolute}#tag{color:#7ee6be}#rec{color:#ff9487}#list{max-height:58vh;overflow:auto}#list div{display:flex;align-items:center;gap:6px;border-bottom:1px solid #303843;padding:10px 0}#list button,#list a{font-size:12px;padding:6px 8px}#list button:first-child{flex:1;text-align:left;background:transparent;border:none}#list button.active{color:#7ee6be}progress{width:100%;accent-color:#70dfbb}#note{color:#ffcf86;min-height:22px}details{margin-top:22px}summary{cursor:pointer}input[type=number]{width:92px}input[type=checkbox]{accent-color:#7ee6be}footer{padding:18px 0;color:#8895a5;font-size:12px}#folderText{overflow-wrap:anywhere}[hidden]{display:none!important}@media(max-width:880px){main{grid-template-columns:1fr}header{height:auto;padding:16px 0}article,aside{padding:12px}}
 .push{margin-left:0;margin-inline-start:auto}header{height:auto;min-height:80px;padding-block:14px;margin-bottom:0}#note{margin:7px 0}#settings{color:#86ebca;border-color:#396758;background:#17342e}
@@ -9,13 +9,13 @@ dialog::backdrop{background:#03070cc7;backdrop-filter:blur(5px)}
 #prefs .pair{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:16px 0;align-items:end}
 #prefs button{width:auto;margin:0}#prefs .row{justify-content:end}#prefs p{font-size:13px;margin:9px 0}
 #prefs fieldset{border:none;padding:0;margin:17px 0 0}legend{padding:0;margin-bottom:7px}
-#choices{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#choices label{cursor:pointer;text-align:center;padding:10px 3px;position:relative;border:1px solid #35404b;border-radius:10px;overflow-wrap:anywhere}
+#choices{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}#choices label{cursor:pointer;text-align:center;padding:10px 3px;position:relative;border:1px solid #35404b;border-radius:10px;overflow-wrap:anywhere}
 #choices input{position:absolute;opacity:0;inset:0;height:100%;margin:0}#choices label:has(:checked){border-color:#77dcc1;background:#183831;color:#8bf4d3}#choices label:focus-within{outline:2px solid white}#choices strong,#choices small{display:block}#choices strong{font-size:18px;margin-block:3px}
 #deviceInfo{margin-block:16px}#list button:first-child{text-align:start}#warn{color:#ffbe87}
-@media(max-width:480px){#clock{display:none}#prefs{padding:15px}#prefs .pair{gap:9px}#list div{flex-wrap:wrap}}
+@media(max-width:480px){#choices{grid-template-columns:repeat(2,1fr)}#clock{display:none}#prefs{padding:15px}#prefs .pair{gap:9px}#list div{flex-wrap:wrap}}
 </style>
 <header><b><i></i> CamForFree</b><small id="clock" class="push"></small>
-<button id="settings" disabled>⚙ <span data-t="settings">设置</span></button>
+<button id="settings" disabled>⚙ <span data-t="settings">Settings</span></button>
 <button id="logout" hidden data-t="logout"></button><button id="quit" data-t="quit"></button></header>
 <div id="note" role="status"></div>
 <dialog id="modal" aria-labelledby="heading"><form id="prefs">
@@ -25,6 +25,7 @@ dialog::backdrop{background:#03070cc7;backdrop-filter:blur(5px)}
 <label><input type="radio" name="quality" value="eco"><span data-t="eco"></span><strong>480p</strong><small>10 fps</small></label>
 <label><input type="radio" name="quality" value="balanced"><span data-t="balanced"></span><strong>720p</strong><small>12 fps</small></label>
 <label><input type="radio" name="quality" value="high"><span data-t="high"></span><strong>1080p</strong><small>15 fps</small></label>
+<label><input type="radio" name="quality" value="2k"><span data-t="nativeVideo"></span><strong>2K</strong><small>≤ 1440p</small></label>
 </div></fieldset>
 <p data-t="restart"></p>
 <div class="pair"><label><span data-t="duration"></span><select id="seconds"><option value="60">1 min</option><option value="180">3 min</option><option value="300">5 min</option></select></label>
@@ -41,7 +42,7 @@ dialog::backdrop{background:#03070cc7;backdrop-filter:blur(5px)}
 <form id="code" hidden><h2 data-t="verify"></h2><input name="code" autocomplete="one-time-code" data-ph="code" required><button class="primary" data-t="verify"></button></form>
 <form id="choose" hidden><h2 data-t="choose"></h2><select name="name" id="names"></select><button class="primary" data-t="start"></button></form>
 <main hidden id="dashboard"><section><article>
-<div class="row"><b id="camera"></b><span id="tag"></span><span id="rec" class="push"></span></div>
+<div class="row"><b id="camera"></b><span id="tag"></span><small id="dimensions" dir="ltr"></small><span id="rec" class="push"></span></div>
 <div id="screen"><span id="hint"></span><img hidden id="preview" alt=""><video hidden controls playsinline id="player"></video></div>
 <div class="row"><button class="primary" id="back" hidden data-t="back"></button><button id="pause"></button><button id="record"></button><button id="snapshot" data-t="snapshot"></button><button id="zoom" data-t="zoom"></button><button id="switch" class="push" data-t="switch"></button></div>
 <p id="event"></p></article>
@@ -101,7 +102,8 @@ $('pause').onclick=()=>act(state.phase==='paused'?'resume':'pause')
 $('zoom').onclick=()=>$('screen').requestFullscreen()
 $('clear').onclick=()=>{$('date').value='';render()}
 for(const id of ['date','motion','locked'])$(id).onchange=()=>render()
-function back(){playing='';$('player').pause();$('player').removeAttribute('src');$('player').load();show('player',false);show('back',false);prev='';draw()}
+$('player').onloadedmetadata=()=>{if(playing)$('dimensions').textContent=$('player').videoWidth+' × '+$('player').videoHeight}
+function back(){playing='';$('dimensions').textContent='';$('player').pause();$('player').removeAttribute('src');$('player').load();show('player',false);show('back',false);prev='';draw()}
 function render(){
  const rows=state.clips.filter(c=>c.date.startsWith($('date').value)&&(!$('motion').checked||c.motion)&&(!$('locked').checked||c.locked))
  const hash=JSON.stringify(rows)+playing
@@ -112,7 +114,7 @@ function render(){
  const div=document.createElement('div'),play=document.createElement('button'),lock=document.createElement('button'),dl=document.createElement('a')
  play.textContent=c.date.slice(5)+(c.motion?' · '+t('motion'):'')
  if(playing===c.file)play.className='active'
- play.onclick=()=>{playing=c.file;show('preview',false);show('player',true);show('back',true);$('player').src=c.file;$('player').play();draw()}
+ play.onclick=()=>{playing=c.file;$('dimensions').textContent='';show('preview',false);show('player',true);show('back',true);$('player').src=c.file;$('player').play();draw()}
  lock.textContent=t(c.locked?'unlock':'lock');lock.onclick=()=>act('protect',{file:c.file})
  dl.href=c.file;dl.download=c.file;dl.textContent=t('download');div.append(play,lock,dl);$('list').append(div)
  }
@@ -135,7 +137,7 @@ function draw(){
  $('record').textContent=t(s.record?'stop':'record')
  $('folderText').textContent=s.folder;$('bar').max=s.limit;$('bar').value=s.used
  $('usage').textContent=s.used.toLocaleString(lang)+' / '+s.limit+' GB'
- $('preset').textContent=({eco:480,balanced:720,high:1080})[s.quality]+'p · '+s.seconds/60+' min'
+ $('preset').textContent=({eco:'480p',balanced:'720p',high:'1080p','2k':'≤ 2K (1440p)'})[s.quality]+' · '+s.seconds/60+' min'
  $('event').textContent=t('event')+' · '+(s.event?date(s.event*1000):'—')
  render()
 }

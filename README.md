@@ -1,55 +1,86 @@
-# CamForFree
+# CamForFree Wi-Fi 1.2
 
-A local loop recorder for a Wi-Fi configured Blink camera. Built for the Mini 2K+ and the IMMIS Live View transport. No OBS or phone mirroring. Unofficial, experimental, Chinese interface.
+**For education and research purposes only. Commercial use is prohibited.**
+Read the [license](LICENSE) before installing. CamForFree is an independent, unofficial project. It is not affiliated with Blink or Amazon.
 
-**[Download the installer bundle](https://github.com/gandlsuperuser/camforfree/raw/main/packages/CamForFree-0.1.0.zip)** · [Source ZIP](https://github.com/gandlsuperuser/camforfree/archive/refs/heads/main.zip)
+CamForFree records Blink Live View to a local folder and displays a private dashboard in your browser. It supports one camera at a time, loop recording, playback, snapshots and motion markers. English is the default interface language. You can choose from 16 language options.
 
-## 安装和启动
+**A registered Blink account, an activated camera and internet access are required for real video.** USB-C supplies power to the Mini 2K+. Video travels over Wi-Fi through Blink services. You do not need OBS, screen mirroring or a phone displaying Live View while CamForFree runs.
 
-1. 先用 Blink 官方应用完成摄像头首次配网。电脑需要联网并保持唤醒。摄像头使用稳定电源，USB 只供电。直播仍依赖 Blink 云端。
-2. 安装 [Python 3.13](https://www.python.org/downloads/)，解压安装包。Mac 双击 **Install Mac.command**，首次安装需要联网下载依赖并构建应用。也可以在解压目录运行 `bash "Install Mac.command"`。完成后打开用户目录 Applications 下的 CamForFree.app。已有同名应用时，新版本保留在 dist 中。
-3. Windows 的 **Start Windows.cmd** 是实验性启动脚本，需要 Python 3.13 及 py 启动器。尚未在 Windows 实机验证。Linux 可使用下方源码命令。
-4. 停止其他正在观看同一台摄像头的直播程序。浏览器自动打开仅限本机的控制台。登录自己的 Blink 账号，按要求完成验证。若检测到旧版 Mobot 会话，可以选择复用，旧程序可能需要重新登录。
-5. 只有一台摄像头时自动开始；多台时先选择一台。以后打开应用会尝试恢复登录和连接。可自行将 Mac 应用加入登录项。程序运行时会重试断线的直播。没有 USB 插入触发器。
-6. 关闭浏览器标签页不会停止录像。点击「关闭程序」结束后台服务。Mac 重新打开面板可在终端运行下面的命令。不要分享这个本地链接。
+## 1. Register and prepare the camera
+
+1. Install the official **Blink Home Monitor** app on your phone. Create a Blink account and complete email and phone verification as prompted. Existing users can sign in.
+2. In Blink, tap **+ → Mini Cameras**, scan the camera QR code and choose or create a system.
+3. Connect the camera to its power adapter. Follow the app prompts to join the temporary Blink network and connect the camera to **2.4 GHz Wi-Fi**. See [Blink's Mini 2K+ setup guide](https://support.blinkforhome.com/en_US/getting-started-with-mini-2k).
+4. For 2K on a Mini 2K+, open **Device Settings → Video and Photo Settings → Video Quality → Best (2K)** in Blink. Blink specifies at least **6 Mbps upload** for 2560 × 1440. See [Blink's video quality guide](https://support.blinkforhome.com/en_GB/mini-2k-troubleshooting/troubleshooting-mini-2k).
+5. Confirm that Live View works in the official app. **End Live View** and stop any old Blink relay before starting CamForFree. A competing session can block the new connection.
+
+## 2. Install on your computer
+
+Download [the source ZIP](https://github.com/gandlsuperuser/camforfree/archive/refs/heads/main.zip). Extract the entire archive into a writable local folder. Keep all files together. Use the launchers in the top-level folder. First installation downloads dependencies from PyPI, including FFmpeg through imageio-ffmpeg.
+
+### Windows 10 or 11, x64
+
+1. Install **64-bit Python 3.13** from [python.org for Windows](https://www.python.org/downloads/windows/). Include pip and the Python launcher. Enable **Add Python to PATH** if offered.
+2. Open a new Command Prompt. Run `py -3.13 --version` or `python --version` and confirm Python 3.13.x.
+3. In File Explorer, select **Extract All** on the ZIP. Open the extracted folder and double-click **Start Windows.cmd**. The first run creates a private environment in `.venv-win` and installs dependencies. No separate FFmpeg or OBS install is needed.
+4. Keep the command window open while recording. Your default browser opens automatically. Use the same launcher for subsequent starts.
+5. To check the installation without connecting a camera, open Command Prompt in the extracted folder and run `"Start Windows.cmd" --test`. To explore the dashboard with synthetic video use `"Start Windows.cmd" --demo`. Quit the demo before connecting your camera.
+
+The Windows test covers x64 installation, synthetic capture and playback. It does not certify every PC, corporate security policy, Windows on ARM, or real Blink connectivity. Check the [Windows test results](https://github.com/gandlsuperuser/camforfree/actions/workflows/check.yml).
+
+### macOS
+
+1. Install [Python 3.13 for macOS](https://www.python.org/downloads/macos/) and open Terminal. If the Python installer includes **Install Certificates.command**, run it.
+2. In Terminal type `cd `, drag the extracted folder into Terminal and press Return.
+3. Run `bash "Install Mac.command"`. The script creates a virtual environment, downloads dependencies and builds the app locally. If prompted to install Apple command line tools, complete that installation and rerun the command.
+4. The installer launches **CamForFree.app** from `~/Applications`. If a previous copy exists, it is kept and the new build launches from `dist/1.2/CamForFree.app`. Quit the old app before upgrading. Use the new app for future launches.
+
+### Run from source on macOS or Linux
+
+From the extracted folder with Python 3.13 installed:
 
 ```sh
-open "$(cat ~/.camforfree/dashboard.url)"
-```
-
-## 录像库
-
-- 默认写入用户主目录下的 **blink** 文件夹。MP4 目标每段 60 秒，15 fps，宽度最高 1920，源有音轨时编码为 AAC。实时预览为无声 JPEG，每秒约 6 帧。截图取自预览。
-- 默认上限 20 GB，可配置 1–5000 GB，每 10 秒检查。空间不足 2 GB 或超限时，按修改时间清理最早的未锁定 CamForFree 片段。可能短暂超限。空间仍不足会暂停并重试。截图、锁定文件及其他命名的文件不自动删除。请另行备份重要片段。请勿在录像目录放入同样命名的无关文件。
-- 单击已完成片段回放，可按日期、移动或锁定筛选。时间显示片段最后写入的本机时间。移动标记通过画面亮度变化估计，灯光也可能触发。锁定及移动标签使用同名 .lock 和 .motion 文件。切换设备后共用同一录像库。
-- 暂停监控断开直播；停止录像切换至仅预览，切换时短暂重连。Blink 会话到期、网络、限流、休眠及供电均可能造成录像空档。不能保证全天无缝录像，不适合作为唯一安防措施。
-- 不提供双向通话、手机推送、人物识别、远程访问、红外灯控制或多路同时录像。其他 Blink 机型、非 IMMIS 传输及实际音频兼容性未验证。
-
-## Privacy and compatibility
-
-Account authentication and Live View require Blink services. This application does not upload your archive. Browser controls bind to IPv4 loopback with a random capability URL. Video files and session tokens are stored unencrypted under your user account. Use a private computer with disk encryption. Sign out to remove this app's session file from ~/.camforfree. Signing out does not remove old Mobot credentials, recordings or browser history. Use only with permission. Never include session files, dashboard links, credentials or footage in bug reports.
-
-Apple Silicon macOS tested with synthetic video, including decoding recorded segments and retention tests. Actual camera testing of this standalone build is pending. No Apple notarization. The earlier OBS prototype was reported working with one Mini 2K+. Blink can change the service at any time. See [Blink Mini 2K+ FAQ](https://support.blinkforhome.com/faq-mini-2k).
-
-## Run from source
-
-Python 3.13 recommended. The installer builds locally and obtains the FFmpeg executable via imageio-ffmpeg on supported platforms.
-
-```sh
-python3 -m venv .venv
+python3.13 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 .venv/bin/python main.py --demo
-# Quit the demo using the dashboard before launching the real monitor
-.venv/bin/python main.py
 ```
 
-Tests use temporary folders and a generated video signal. No account is needed.
+Select **Quit app** to end the demo. Run `.venv/bin/python main.py` for your camera. Linux is experimental.
 
-```sh
-.venv/bin/python -m unittest -v
-.venv/bin/python smoke.py
-```
+## 3. Sign in and start recording
 
-## License and credits
+1. On the local dashboard, enter the email and password for your **existing Blink account**. Enter the Blink verification code if requested. Never post credentials or codes in GitHub issues.
+2. Select a camera if prompted. A single camera connects automatically. Look for **Live** and **Recording**. On first launch, recording is enabled. **Stop recording** keeps the preview active. **Pause** disconnects the stream.
+3. Open **Settings** to choose language, recording quality, clip length, motion sensitivity, storage limit and free-space reserve. Click **Save**. Existing preferences are retained on upgrade. Choose **Source · 2K** if you previously selected 1080p.
+4. Open **Playback** after the first clip finishes. Play a clip to see its actual pixel dimensions. Click **Open folder** to view the local files.
+5. Closing the browser tab leaves the recorder running. Select **Quit app** to stop the service and finalize the current clip. If the tab was closed, relaunch the program or open the URL stored in `~/.camforfree/dashboard.url` on the same computer. Keep that URL private.
 
-MIT for original CamForFree code. Independent project, unaffiliated with Amazon or Blink. Includes selected files from [centauri/blink-camera-relay](https://github.com/centauri/blink-camera-relay/tree/7e749c10faff4ff752de7206bf19d733266a647c) and its adapted BlinkPy 0.26.0b0. The version constant is set locally for packaging. See [relay license](relay/LICENSE), [BlinkPy license](relay/BlinkPy-LICENSE.md), [upstream notes](relay/THIRD-PARTY.md) and [certificate provenance](relay/certificates/PROVENANCE.txt). The upstream ONVIF, dashboard and MediaMTX components are not included. Third-party packages retain their own licenses. This repository distributes source and bootstrap scripts only. Check the FFmpeg build and all redistribution obligations before sharing compiled binaries.
+## Storage, quality and privacy
+
+| Item | Default |
+|---|---|
+| Windows folder | `%USERPROFILE%\blink` |
+| macOS / Linux folder | `~/blink` |
+| Recording quality | Source, up to 2560 × 1440 on Mini 2K+ |
+| Clip length | 1 minute |
+| Shared recording limit | 20 GB |
+| Keep free on disk | 2 GB |
+
+The quality setting limits local encoding. A 1080p source stays 1080p even when 2K is selected. The silent live preview is 960 pixels wide to reduce load. MP4 recordings include AAC audio when supplied by the camera. See [all recording profiles](SETTINGS.md).
+
+When the limit is exceeded or free space runs low, CamForFree deletes the oldest unlocked recordings first. Locked clips and photos remain. Back up important footage separately. Settings apply across cameras. Motion markers are estimates based on frame changes.
+
+Recordings and session tokens are stored **unencrypted** under your user profile. The app saves session information in `~/.camforfree` and excludes your password from its session file. Sign out to remove the local session. This does not delete recordings. Use only cameras you are authorized to access, with appropriate consent for video and audio.
+
+## Troubleshooting
+
+- **Stuck on Reconnecting** — close other Live View sessions, verify power and internet, then pause and resume. Sign out and sign in again if requested.
+- **No clips** — check that recording is enabled, wait for a segment to finish and verify available disk space. Unlock or back up old clips if the disk is full.
+- **Lower resolution** — verify Best in Blink and Source in CamForFree. Inspect a newly completed file, not the preview.
+- **Installation fails** — check Python version, architecture, network and write permissions. Do not run from inside the ZIP. Do not disable system security controls.
+- **Gaps in footage** — Blink session expiry, rate limits, reconnects, sleep or network outages can interrupt recording. Continuous coverage is not guaranteed. Keep the computer awake. See [Blink Live View limits](https://support.blinkforhome.com/en_US/faq-mini-2k/mini-2k-faq).
+
+## Licensing and credits
+
+CamForFree Wi-Fi 1.2 is source-available for noncommercial education and research only. Earlier MIT-licensed code retains its [original license](LICENSE-MIT-legacy). Third-party materials retain their own licenses. This repository includes selected files from [Blink Camera Relay](https://github.com/centauri/blink-camera-relay/tree/7e749c10faff4ff752de7206bf19d733266a647c) and its adapted BlinkPy client. See [relay license](relay/LICENSE), [BlinkPy license](relay/BlinkPy-LICENSE.md), [notices](relay/NOTICE), [upstream provenance](relay/THIRD-PARTY.md) and [certificate provenance](relay/certificates/PROVENANCE.txt). Installers obtain dependencies separately. Check applicable redistribution requirements before sharing builds.
