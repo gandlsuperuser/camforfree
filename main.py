@@ -18,7 +18,7 @@ from recorder import Archive, GB, capture
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0,str(ROOT/'relay'))
 import app as relay
-from recorder import PROFILES, clip_date
+from recorder import PROFILES, clip_date, lan_source
 
 LANGUAGES = {}
 for line in (ROOT/'locales.txt').read_text(encoding='utf8').splitlines():
@@ -50,6 +50,7 @@ class Monitor:
         self.seconds = cfg.get('seconds',60)
         self.reserve = cfg.get('reserve',2)
         self.language = cfg.get('language','en')
+        self.lan = None
         self.demo = demo
         self.frame = self.client = self.blink = self.task = None
         self.last = self.event = 0
@@ -125,6 +126,8 @@ class Monitor:
                     continue
                 if self.demo:
                     await capture(self,'demo')
+                elif self.lan:
+                    await capture(self,self.lan)
                 else:
                     camera = self.blink.cameras[self.name]
                     original = await asyncio.wait_for(relay.open_live_session(camera),45)
@@ -168,7 +171,11 @@ class Monitor:
 
     def status(self):
         clips = self.archive.clips()
-        return dict(version='1.2',legacy=not self.demo and LEGACY.is_file(),phase='live' if self.frame and time.time()-self.last<5 else self.phase,
+        size = 0
+        if self.archive.active:
+            with contextlib.suppress(OSError):
+                size = self.archive.active.stat().st_size
+        return dict(lan=bool(self.lan),partBytes=size,version='1.2',legacy=not self.demo and LEGACY.is_file(),phase='live' if self.frame and time.time()-self.last<5 else self.phase,
             message=self.message if self.phase!='connecting' else '', name=self.name, demo=self.demo, record=self.record,
             cameras=list(self.blink.cameras) if self.blink and self.phase=='choose' else [],
             limit=self.limit, sensitivity=self.sensitivity, event=self.event,
@@ -185,6 +192,13 @@ class Monitor:
         self.message = ''
         if op=='quit':
             self.done.set()
+        elif op=='lan' and not self.demo and self.phase=='login':
+            self.lan = lan_source(d['url'].strip())
+            self.start()
+        elif op=='disconnect' and self.lan:
+            await self.stop()
+            self.lan = None
+            self.phase = 'login'
         elif op=='import' and self.phase=='login' and not self.demo:
             data = json.loads(LEGACY.read_text(encoding='utf-8'))
             data.pop('password',None)
@@ -197,7 +211,7 @@ class Monitor:
             self.name = d['name']
             self.configure()
             self.start()
-        elif op=='logout':
+        elif op=='logout' and not self.lan:
             await self.stop()
             if self.client:
                 await self.client.close()
@@ -206,7 +220,7 @@ class Monitor:
             self.name = ''
             self.configure()
             self.phase = 'login'
-        elif op=='switch' and self.blink:
+        elif op=='switch' and self.blink and not self.lan:
             await self.stop()
             self.phase = 'choose'
         elif op=='pause':

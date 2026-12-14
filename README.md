@@ -17,6 +17,12 @@ Use the private browser dashboard to monitor one camera at a time, play clips, t
 
 USB-C supplies power to the Mini 2K+. Video travels over Wi-Fi through Blink services. You do not need OBS, screen mirroring or a phone displaying Live View while CamForFree runs.
 
+## Test without a computer USB cable
+
+Power your activated Blink Mini 2K+ from its wall adapter. Keep it on 2.4 GHz Wi-Fi. Your computer can use Ethernet or 5 GHz Wi-Fi with internet access. Sign in with Blink. Check for live video and a growing MP4 size in the connection bar. This counter resets for each new segment. Pause to finalize the clip and verify playback. This mode still uses Blink services.
+
+**LAN RTSP beta for other cameras.** From the sign-in screen open **LAN · RTSP (Beta)** and enter the camera manufacturer's stream URL. Signing out of Blink first removes the saved login. Only one camera runs at a time. Use a trusted, isolated network. This test supports RTSP over TCP with private IPv4 addresses and simple paths only. It does not accept credentials or query strings. Do not disable camera authentication to test. The address is session-only. Back stops the stream. This does not enable RTSP on a Blink camera.
+
 ## 1. Register and prepare the camera
 
 1. Install the official **Blink Home Monitor** app on your phone. Create a Blink account and complete email and phone verification as prompted. Existing users can sign in.

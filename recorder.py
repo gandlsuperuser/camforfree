@@ -1,5 +1,6 @@
 import asyncio
 import io
+import ipaddress
 import os
 import re
 import shutil
@@ -117,11 +118,27 @@ PROFILES = {'eco': (854, 10, 30, '48k'), 'balanced': (1280, 12, 26, '64k'),
             'high': (1920, 15, 23, '96k'), '2k': (2560, None, 21, '128k')}
 
 
+def lan_source(url):
+    # Only explicit, credential-free camera paths on private IPv4 networks.
+    match = re.fullmatch(r'rtsp://([0-9.]+)(?::([0-9]{1,5}))?(/[a-zA-Z0-9_./~-]*)?',url)
+    if not match or len(url)>512 or not 1<=int(match[2] or 554)<=65535:
+        raise ValueError('RTSP address')
+    host = ipaddress.IPv4Address(match[1])
+    if not any(host in ipaddress.IPv4Network(net) for net in
+               ('192.168.0.0/16','10.0.0.0/8','172.16.0.0/12')):
+        raise ValueError('Private IPv4 required')
+    return url
+
+
 def command(source, prefix, seconds=60, quality='2k'):
     width, fps, crf, audio = PROFILES[quality]
     args = [imageio_ffmpeg.get_ffmpeg_exe(), '-hide_banner', '-loglevel', 'error']
     if source == 'demo':
         args += ['-re','-f','lavfi','-i','testsrc2=size=1280x720:rate=15']
+    elif source.startswith('rtsp://'):
+        args += ['-protocol_whitelist','tcp,rtp,rtsp','-rtsp_transport','tcp',
+                 '-timeout','12000000','-analyzeduration','2000000',
+                 '-f','rtsp','-i',lan_source(source)]
     else:
         args += ['-rw_timeout','25000000','-fflags','+genpts+discardcorrupt',
                  '-analyzeduration','6000000','-probesize','12000000','-f','mpegts','-i',source]

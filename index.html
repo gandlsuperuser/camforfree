@@ -37,6 +37,13 @@ dialog::backdrop{background:#03070cc7;backdrop-filter:blur(5px)}
 <p data-t="loop"></p><p id="warn" role="alert"></p>
 <div class="row"><button type="button" id="cancel" data-t="cancel"></button><button class="primary" id="save" data-t="save"></button></div>
 </form></dialog>
+<section id="network" hidden style="margin:12px 0;padding:14px;border:1px solid #396758;border-radius:12px">
+<b id="route"></b> <span id="written" dir="ltr"></span>
+<details id="direct"><summary style="cursor:pointer;margin-top:10px">LAN · RTSP (Beta)</summary>
+<form id="lan"><p id="lanHelp"></p>
+<input type="url" name="url" dir="ltr" aria-label="RTSP URL" placeholder="rtsp://192.168.1.20:554/stream1" maxlength="512" required autocomplete="off">
+<button class="primary" data-t="start"></button></form></details>
+<button id="disconnect" hidden data-t="back"></button></section>
 <form id="login" hidden><h2 data-t="connect"></h2><p data-t="sign"></p>
 <button type="button" id="legacy" hidden data-t="import"></button>
 <input type="email" name="email" autocomplete="username" data-ph="email" required><input type="password" name="password" autocomplete="current-password" data-ph="password" required>
@@ -100,6 +107,12 @@ async function act(op,data={}){
  return true
  }catch{say('error');return false}finally{busy=false}
 }
+$('disconnect').onclick=()=>{back();act('disconnect')}
+$('lan').onsubmit=async e=>{
+ e.preventDefault()
+ const form=e.target
+ if(await act('lan',{url:form.elements.url.value})){form.reset();$('direct').open=false}
+}
 for(const id of ['login','code','choose'])$(id).onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));e.target.reset();act(id,d)}
 for(const id of ['switch','logout','quit','record','snapshot','folder'])$(id).onclick=()=>{if(['switch','logout'].includes(id))back();act(id)}
 $('legacy').onclick=()=>{if(confirm(t('import')+'? '+t('sign')))act('import')}
@@ -128,16 +141,24 @@ function draw(){
  const s=state
  $('clock').textContent=date(Date.now())
  for(const id of ['login','code','choose'])show(id,s.phase===id)
- show('legacy',s.legacy);show('logout',!s.demo&&s.phase!=='login')
+ show('legacy',s.legacy);show('logout',!s.demo&&!s.lan&&s.phase!=='login')
+ const zh=lang.startsWith('zh')
+ show('network',!s.demo)
+ show('direct',s.phase==='login')
+ show('disconnect',s.lan)
+ $('route').textContent=s.lan?'LAN · RTSP → '+s.folder:
+   (zh?'Blink · 摄像头插电 → 2.4 GHz Wi-Fi → Blink 网络服务 → 电脑（无需 USB 连接电脑）':'Blink · Wall power → 2.4 GHz Wi-Fi → Blink online services → Computer · No PC USB needed')
+ $('lanHelp').textContent=zh?'仅适用于已提供局域网 RTSP 地址的设备。请输入私有 IPv4 地址，不含密码或参数。仅本次连接。Blink Mini 2K+ 请使用下方 Blink 登录。':'For trusted cameras with a private IPv4 RTSP URL. No credentials or query strings. This session only. For Blink Mini 2K+, use Blink sign-in below.'
+ $('written').textContent=s.active&&s.partBytes?' · MP4 '+(s.partBytes/1048576).toFixed(2)+' MiB':''
  const dashboard=['live','paused','retry','full','connecting'].includes(s.phase)
  show('dashboard',dashboard)
  if(s.phase==='choose'&&JSON.stringify(s.cameras)!==$('names').dataset.list){
  $('names').dataset.list=JSON.stringify(s.cameras);$('names').replaceChildren(...s.cameras.map(n=>new Option(n,n)))}
  if(!dashboard){if(s.message)say('error');return}
- $('camera').textContent=s.demo?t('demo'):s.name||'Blink'
+ $('camera').textContent=s.demo?t('demo'):s.lan?'LAN · RTSP':s.name||'Blink'
  $('tag').textContent=t(playing?'archive':s.phase);$('hint').textContent=playing?'':t(s.phase)
  $('rec').textContent=s.active?'● '+t('recording'):s.record?'':t('preview')
- show('switch',!s.demo);show('preview',!playing&&s.phase==='live')
+ show('switch',!s.demo&&!s.lan);show('preview',!playing&&s.phase==='live')
  $('snapshot').disabled=s.phase!=='live';$('pause').textContent=t(s.phase==='paused'?'resume':'pause')
  $('record').textContent=t(s.record?'stop':'record')
  $('folderText').textContent=s.folder;$('bar').max=s.limit;$('bar').value=s.used
