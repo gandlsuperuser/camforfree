@@ -1,15 +1,21 @@
 <img src="assets/CamForFree.png" width="96" alt="CamForFree">
 
-# CamForFree 1.2
+# CamForFree 1.2 · Blink Mini 2K+ local recording
+
+**Save home security footage on your Mac or Windows PC without paying for cloud storage.** CamForFree records Blink Mini 2K+ Live View as local MP4 files. Loop recording automatically deletes the oldest unlocked clips when storage limits are reached.
+
+**Blink Mini 2K 家用监控｜免云存储订阅，录像保存在电脑上。** 支持本地回放和循环录像，空间不足时自动删除最早的未锁定视频。仍需 Blink 账号和网络，直播重连时录像可能中断。
+
+You still need an activated camera, a Blink account and internet access. [Blink limits standard Live View sessions to five minutes](https://support.blinkforhome.com/faq-mini-2k). Reconnects can leave gaps in recordings.
 
 **Created and designed by gandl.**
 
 **For education and research purposes only. Commercial use is prohibited.**
 Read the [license](LICENSE) before installing. CamForFree is an independent, unofficial project. It is not affiliated with Blink or Amazon.
 
-CamForFree records Blink Live View to a local folder and displays a private dashboard in your browser. It supports one camera at a time, loop recording, playback, snapshots and motion markers. English is the default interface language. You can choose from 16 language options.
+Use the private browser dashboard to monitor one camera at a time, play clips, take snapshots and review motion markers. English is the default interface language. You can choose from 16 language options.
 
-**A registered Blink account, an activated camera and internet access are required for real video.** USB-C supplies power to the Mini 2K+. Video travels over Wi-Fi through Blink services. You do not need OBS, screen mirroring or a phone displaying Live View while CamForFree runs.
+USB-C supplies power to the Mini 2K+. Video travels over Wi-Fi through Blink services. You do not need OBS, screen mirroring or a phone displaying Live View while CamForFree runs.
 
 ## 1. Register and prepare the camera
 
