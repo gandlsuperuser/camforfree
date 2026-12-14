@@ -1,7 +1,7 @@
 name: Recorder validation
 on:
   push:
-    branches: [main, codex/uninstall]
+    branches: [main, codex/clip-names]
   workflow_dispatch:
 permissions:
   contents: read

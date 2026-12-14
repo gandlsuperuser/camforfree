@@ -15,16 +15,86 @@ GB = 1000**3
 PATTERN = re.compile(r"cam-\d{8}-\d{6}-[a-f0-9]{8}-\d+\.mp4")
 
 
+DATED = re.compile(r"(\d{4}-\d{2}-\d{2})_(\d{2}-\d{2}-\d{2})(?:-\d+)?\.mp4")
+WORK = re.compile(r"[a-f0-9]{32}-\d+\.mp4")
+
+
+def clip_date(path):
+    match = DATED.fullmatch(path.name)
+    if match:
+        return match[1]+' '+match[2].replace('-',':')
+    return datetime.fromtimestamp(path.stat().st_mtime).strftime('%Y-%m-%d %H:%M:%S')
+
+
 class Archive:
     def __init__(self, folder):
         self.folder = Path(folder)
         self.folder.mkdir(mode=0o700, parents=True, exist_ok=True)
         self.active = None
 
+        # FFmpeg writes numbered parts here. Publish only closed clips, so
+        # Windows never needs to rename a file held by the encoder.
+        self.work = self.folder/'.camforfree-clips'
+        if self.work.is_symlink() or getattr(self.work,'is_junction',lambda:False)():
+            raise ValueError('Invalid recording metadata folder')
+        self.work.mkdir(mode=0o700,exist_ok=True)
+        self.started = {}
+
+    def publish(self, part):
+        info = part.stat()
+        start = self.started.get(part,getattr(info,'st_birthtime',info.st_mtime))
+        stamp = datetime.fromtimestamp(start).strftime('%Y-%m-%d_%H-%M-%S')
+        for n in range(10000):
+            name = stamp if n==0 else f'{stamp}-{n:02d}'
+            target = self.folder/(name+'.mp4')
+            if any(os.path.lexists(target.with_suffix(ext)) for ext in ('.lock','.motion')):
+                continue
+            try:
+                # Exclusive reservation also protects an unrelated same-name file.
+                target.touch(mode=0o600,exist_ok=False)
+            except FileExistsError:
+                continue
+            try:
+                # Keep ownership information outside the visible video library.
+                tag = self.work/f'{target.name}.{info.st_ino}.owned'
+                tag.touch(mode=0o600,exist_ok=False)
+                try:
+                    part.replace(target)
+                except OSError:
+                    tag.unlink(missing_ok=True)
+                    raise
+            except OSError:
+                target.unlink(missing_ok=True)
+                raise
+            self.started.pop(part,None)
+            for ext in ('.motion','.lock'):
+                marker = part.with_suffix(ext)
+                if marker.is_file():
+                    marker.replace(target.with_suffix(ext))
+            return target
+        raise FileExistsError('Too many clips at the same timestamp')
+
+    def finish_parts(self, prefix=None):
+        parts = sorted(p for p in self.work.glob((prefix or '')+'*.mp4')
+                       if WORK.fullmatch(p.name) and not p.is_symlink() and p.is_file())
+        self.active = parts.pop() if prefix and parts else None
+        if self.active and self.active not in self.started:
+            self.started[self.active] = getattr(self.active.stat(),'st_birthtime',time.time())
+        for part in parts:
+            self.publish(part)
+
     def clips(self):
-        return sorted((p for p in self.folder.glob('cam-*.mp4')
-                       if PATTERN.fullmatch(p.name) and not p.is_symlink()
-                       and p.is_file()), key=lambda p: p.stat().st_mtime_ns)
+        owned = {p.name for p in self.work.glob('*.owned')}
+        files = []
+        for p in self.folder.glob('*.mp4'):
+            if p.is_symlink() or not p.is_file():
+                continue
+            if PATTERN.fullmatch(p.name) or (DATED.fullmatch(p.name) and
+                    f'{p.name}.{p.stat().st_ino}.owned' in owned):
+                files.append(p)
+        if self.active and self.active.parent == self.work and self.active.is_file():
+            files.append(self.active)
+        return sorted(files,key=lambda p:p.stat().st_mtime_ns)
 
     def prune(self, limit, reserve=2*GB):
         files = self.clips()
@@ -33,8 +103,11 @@ class Archive:
             if total <= limit and shutil.disk_usage(self.folder).free >= reserve:
                 break
             if path != self.active and not path.with_suffix('.lock').exists():
-                total -= path.stat().st_size
+                info = path.stat()
+                total -= info.st_size
                 path.unlink()
+                if DATED.fullmatch(path.name):
+                    (self.work/f'{path.name}.{info.st_ino}.owned').unlink(missing_ok=True)
                 path.with_suffix('.motion').unlink(missing_ok=True)
         return total, total <= limit and shutil.disk_usage(self.folder).free >= reserve
 
@@ -82,9 +155,9 @@ async def capture(state, source, seconds=None):
     archive = state.archive
     prefix = None
     if state.record:
-        prefix = datetime.now().strftime('cam-%Y%m%d-%H%M%S-') + uuid.uuid4().hex[:8]
+        prefix = uuid.uuid4().hex
     proc = await asyncio.create_subprocess_exec(*command(source,prefix,seconds,state.quality),
-        cwd=archive.folder, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+        cwd=archive.work, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
         limit=4*1024*1024)
     previous = None
     check = 0
@@ -96,7 +169,7 @@ async def capture(state, source, seconds=None):
             if state.last >= check:
                 check = state.last + .5
                 if prefix:
-                    archive.active = max(archive.folder.glob(prefix+'-*.mp4'),default=None)
+                    archive.finish_parts(prefix)
                 previous, score = motion(previous,frame)
                 if score >= state.sensitivity:
                     state.event = state.last
@@ -110,5 +183,6 @@ async def capture(state, source, seconds=None):
             if proc.returncode is None:
                 proc.kill()
             await proc.communicate()
-        archive.active = None
         state.frame = None
+        if prefix:
+            archive.finish_parts()

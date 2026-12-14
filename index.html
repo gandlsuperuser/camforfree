@@ -116,7 +116,7 @@ function render(){
  $('list').textContent=rows.length?'':t('empty')
  for(const c of rows){
  const div=document.createElement('div'),play=document.createElement('button'),lock=document.createElement('button'),dl=document.createElement('a')
- play.textContent=c.date.slice(5)+(c.motion?' · '+t('motion'):'')
+ play.textContent=c.date+(c.motion?' · '+t('motion'):'')
  if(playing===c.file)play.className='active'
  play.onclick=()=>{playing=c.file;$('dimensions').textContent='';show('preview',false);show('player',true);show('back',true);$('player').src=c.file;$('player').play();draw()}
  lock.textContent=t(c.locked?'unlock':'lock');lock.onclick=()=>act('protect',{file:c.file})

@@ -69,6 +69,8 @@ Select **Quit app** to end the demo. Run `.venv/bin/python main.py` for your cam
 | Shared recording limit | 20 GB |
 | Keep free on disk | 2 GB |
 
+Completed clips use the local start time, for example `2026-12-13_18-45-30.mp4` (YYYY-MM-DD_HH-MM-SS, 24-hour clock). If the name is taken, the next clip gets a suffix such as `-01`. Earlier clips retain their names. Keep the hidden `.camforfree-clips` folder in place. It holds the current segment and tracks which recordings belong to this app.
+
 The quality setting limits local encoding. A 1080p source stays 1080p even when 2K is selected. The silent live preview is 960 pixels wide to reduce load. MP4 recordings include AAC audio when supplied by the camera. See [all recording profiles](SETTINGS.md).
 
 When the limit is exceeded or free space runs low, CamForFree deletes the oldest unlocked recordings first. Locked clips and photos remain. Back up important footage separately. Settings apply across cameras. Motion markers are estimates based on frame changes.

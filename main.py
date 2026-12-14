@@ -18,7 +18,7 @@ from recorder import Archive, GB, capture
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0,str(ROOT/'relay'))
 import app as relay
-from recorder import PROFILES
+from recorder import PROFILES, clip_date
 
 LANGUAGES = {}
 for line in (ROOT/'locales.txt').read_text(encoding='utf8').splitlines():
@@ -177,7 +177,7 @@ class Monitor:
             folder=str(self.archive.folder),active=self.archive.active is not None,
             clips=[dict(file=p.name, locked=p.with_suffix('.lock').exists(),
                         motion=p.with_suffix('.motion').exists(),
-                        date=datetime.fromtimestamp(p.stat().st_mtime).strftime('%Y-%m-%d %H:%M:%S'))
+                        date=clip_date(p))
                    for p in reversed(clips) if p!=self.archive.active and p.stat().st_size>1024])
 
     async def action(self,d):
@@ -266,6 +266,8 @@ class Monitor:
 
 
 async def serve(state):
+    # Recover unfinished files only after obtaining the single-instance lock.
+    state.archive.finish_parts()
     key = secrets.token_urlsafe(32)
     async def handle(req):
         if req.host!=host or req.match_info['key']!=key:
