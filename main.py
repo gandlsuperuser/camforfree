@@ -18,6 +18,18 @@ from recorder import Archive, GB, capture
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0,str(ROOT/'relay'))
 import app as relay
+from recorder import PROFILES
+
+LANGUAGES = {}
+for line in (ROOT/'locales.txt').read_text(encoding='utf8').splitlines():
+    if not line.strip():
+        continue
+    code, name, *strings = line.split('|')
+    if code=='keys':
+        keys = strings
+    else:
+        LANGUAGES[code] = dict(zip(keys, strings, strict=True), native=name)
+
 
 
 LEGACY = Path.home()/'.mobot/blink/session.json'
@@ -34,6 +46,10 @@ class Monitor:
         self.limit = cfg.get('limit',20)
         self.record = cfg.get('record',True)
         self.sensitivity = cfg.get('sensitivity',.035)
+        self.quality = cfg.get('quality','high')
+        self.seconds = cfg.get('seconds',60)
+        self.reserve = cfg.get('reserve',2)
+        self.language = cfg.get('language','zh-CN')
         self.demo = demo
         self.frame = self.client = self.blink = self.task = None
         self.last = self.event = 0
@@ -51,7 +67,8 @@ class Monitor:
 
     def configure(self):
         relay.atomic_json(self.settings,dict(camera=self.name,limit=self.limit,
-            record=self.record,sensitivity=self.sensitivity))
+            record=self.record,sensitivity=self.sensitivity,quality=self.quality,
+            seconds=self.seconds,reserve=self.reserve,language=self.language))
 
     async def connect(self, data=None, code=None):
         if code:
@@ -98,10 +115,11 @@ class Monitor:
     async def run(self):
         failures = 0
         while True:
+            self.message = ""
             self.phase = 'connecting'
             start = time.time()
             try:
-                if self.record and not self.archive.prune(self.limit*GB)[1]:
+                if self.record and not self.archive.prune(self.limit*GB,self.reserve*GB)[1]:
                     self.phase = 'full'
                     await asyncio.sleep(15)
                     continue
@@ -115,7 +133,9 @@ class Monitor:
                     jobs = [asyncio.create_task(stream.feed()),
                             asyncio.create_task(capture(self,stream.url))]
                     try:
-                        await asyncio.wait(jobs,return_when=asyncio.FIRST_COMPLETED)
+                        done,_ = await asyncio.wait(jobs,return_when=asyncio.FIRST_COMPLETED)
+                        for job in done:
+                            job.result()
                     finally:
                         for job in jobs:
                             job.cancel()
@@ -126,7 +146,9 @@ class Monitor:
                 self.message = '请重新登录或检查机型是否支持 IMMIS'
                 return
             except Exception as exc:
-                logging.warning('Stream interrupted (%s)',type(exc).__name__)
+                import traceback
+                where = traceback.extract_tb(exc.__traceback__)[-1]
+                self.message = '直播中断，自动重试 · '+type(exc).__name__+' '+Path(where.filename).name+str(where.lineno)
             self.phase = 'retry'
             failures = 0 if time.time()-start>45 else min(failures+1,6)
             await asyncio.sleep(min(120,2**failures*2))
@@ -136,7 +158,7 @@ class Monitor:
             await asyncio.sleep(10)
             if self.record and self.task and self.frame:
                 try:
-                    ok = self.archive.prune(self.limit*GB)[1]
+                    ok = self.archive.prune(self.limit*GB,self.reserve*GB)[1]
                 except OSError:
                     ok = False
                 if not ok:
@@ -147,9 +169,10 @@ class Monitor:
     def status(self):
         clips = self.archive.clips()
         return dict(legacy=not self.demo and LEGACY.is_file(),phase='live' if self.frame and time.time()-self.last<5 else self.phase,
-            message=self.message, name=self.name, demo=self.demo, record=self.record,
+            message=self.message if self.phase!='connecting' else '', name=self.name, demo=self.demo, record=self.record,
             cameras=list(self.blink.cameras) if self.blink and self.phase=='choose' else [],
             limit=self.limit, sensitivity=self.sensitivity, event=self.event,
+            quality=self.quality, seconds=self.seconds,reserve=self.reserve,language=self.language,
             used=round(sum(p.stat().st_size for p in clips)/GB,3),
             folder=str(self.archive.folder),active=self.archive.active is not None,
             clips=[dict(file=p.name, locked=p.with_suffix('.lock').exists(),
@@ -191,11 +214,29 @@ class Monitor:
         elif op=='resume' and self.phase=='paused':
             self.start()
         elif op=='settings':
-            limit, threshold = int(d['limit']),float(d['sensitivity'])
-            if not 1<=limit<=5000 or not .001<=threshold<=1:
+            limit = d['limit']
+            threshold = float(d['sensitivity'])
+            seconds = d.get('seconds',self.seconds)
+            reserve = d.get('reserve',self.reserve)
+            quality = d.get('quality',self.quality)
+            language = d.get('language',self.language)
+            if (type(limit) is not int or not 1<=limit<=5000 or
+                threshold not in (.1,.035,.01) or quality not in PROFILES or
+                seconds not in (60,180,300) or reserve not in (2,5,10) or
+                language not in LANGUAGES):
                 raise ValueError()
-            self.limit,self.sensitivity = limit,threshold
-            self.configure()
+            restart = self.task and self.record and (seconds,quality)!=(self.seconds,self.quality)
+            old = self.limit,self.sensitivity,self.seconds,self.reserve,self.quality,self.language
+            self.limit,self.sensitivity,self.seconds,self.reserve,self.quality,self.language = (
+                limit,threshold,seconds,reserve,quality,language)
+            try:
+                self.configure()
+            except OSError:
+                self.limit,self.sensitivity,self.seconds,self.reserve,self.quality,self.language = old
+                raise
+            if restart:
+                await self.stop()
+                self.start()
         elif op=='record':
             running = self.task is not None
             await self.stop()
@@ -242,6 +283,8 @@ async def serve(state):
             return web.json_response({})
         if path=='':
             return web.Response(text=(ROOT/'index.html').read_text(encoding='utf8'),content_type='text/html')
+        if path=='locales':
+            return web.json_response(LANGUAGES)
         if path=='status':
             return web.json_response(state.status())
         if path=='preview' and state.frame:

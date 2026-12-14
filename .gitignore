@@ -9,3 +9,4 @@ dist/
 *.json
 *.log
 *.zip
+.venv

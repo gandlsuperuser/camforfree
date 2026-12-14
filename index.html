@@ -2,89 +2,157 @@
 <title>CamForFree · 本地监控</title>
 <style>
 *{box-sizing:border-box}body{margin:auto;background:#0c1015;color:#edf1f5;font:14px/1.55 system-ui;max-width:1460px;padding:0 4vw}header,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{height:82px;border-bottom:1px solid #293038;margin-bottom:28px}b{font-size:21px;letter-spacing:-.6px}i{display:inline-block;width:15px;height:15px;background:#6ee1c1;border:4px solid #215247;border-radius:6px;vertical-align:middle;margin-right:7px}.push{margin-left:auto}small,label,p{color:#a6b2c1}button,input,select,a{font:inherit;color:inherit;border:1px solid #35404b;background:#1c242e;padding:9px 14px;border-radius:9px;cursor:pointer;text-decoration:none}button:hover,a:hover{border-color:#6ee1c1}button:disabled{opacity:.5}button.primary{background:#80e4c6;color:#082b23;font-weight:650}main{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px}article,aside,form{background:#141b23;border:1px solid #29323e;border-radius:16px;padding:20px}form{max-width:430px;margin:9vh auto}form input,form button,form select{display:block;width:100%;margin:12px 0}h2,h3{margin:0 0 15px}#screen{aspect-ratio:16/9;background:#05080c;border-radius:12px;overflow:hidden;display:grid;place-items:center;margin:16px 0;position:relative}img,video{width:100%;height:100%;object-fit:contain;position:absolute}#tag{color:#7ee6be}#rec{color:#ff9487}#list{max-height:58vh;overflow:auto}#list div{display:flex;align-items:center;gap:6px;border-bottom:1px solid #303843;padding:10px 0}#list button,#list a{font-size:12px;padding:6px 8px}#list button:first-child{flex:1;text-align:left;background:transparent;border:none}#list button.active{color:#7ee6be}progress{width:100%;accent-color:#70dfbb}#note{color:#ffcf86;min-height:22px}details{margin-top:22px}summary{cursor:pointer}input[type=number]{width:92px}input[type=checkbox]{accent-color:#7ee6be}footer{padding:18px 0;color:#8895a5;font-size:12px}#folderText{overflow-wrap:anywhere}[hidden]{display:none!important}@media(max-width:880px){main{grid-template-columns:1fr}header{height:auto;padding:16px 0}article,aside{padding:12px}}
+.push{margin-left:0;margin-inline-start:auto}header{height:auto;min-height:80px;padding-block:14px;margin-bottom:0}#note{margin:7px 0}#settings{color:#86ebca;border-color:#396758;background:#17342e}
+dialog{color:inherit;background:#141b23;border:1px solid #3b4a57;border-radius:20px;width:min(550px,94vw);padding:0;max-height:92dvh;box-shadow:0 24px 100px #0009}
+dialog::backdrop{background:#03070cc7;backdrop-filter:blur(5px)}
+#prefs{margin:0;max-width:none;padding:22px;border:none}#prefs label{display:block;color:#dbe4ec}#prefs select,#prefs input{width:100%;margin:6px 0 0;font-size:15px;min-height:42px}
+#prefs .pair{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:16px 0;align-items:end}
+#prefs button{width:auto;margin:0}#prefs .row{justify-content:end}#prefs p{font-size:13px;margin:9px 0}
+#prefs fieldset{border:none;padding:0;margin:17px 0 0}legend{padding:0;margin-bottom:7px}
+#choices{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#choices label{cursor:pointer;text-align:center;padding:10px 3px;position:relative;border:1px solid #35404b;border-radius:10px;overflow-wrap:anywhere}
+#choices input{position:absolute;opacity:0;inset:0;height:100%;margin:0}#choices label:has(:checked){border-color:#77dcc1;background:#183831;color:#8bf4d3}#choices label:focus-within{outline:2px solid white}#choices strong,#choices small{display:block}#choices strong{font-size:18px;margin-block:3px}
+#deviceInfo{margin-block:16px}#list button:first-child{text-align:start}#warn{color:#ffbe87}
+@media(max-width:480px){#clock{display:none}#prefs{padding:15px}#prefs .pair{gap:9px}#list div{flex-wrap:wrap}}
 </style>
-<header><b><i></i>CamForFree</b><small id="clock" class="push"></small><button id="logout" hidden>退出账号</button><button id="quit">关闭程序</button></header>
+<header><b><i></i> CamForFree</b><small id="clock" class="push"></small>
+<button id="settings" disabled>⚙ <span data-t="settings">设置</span></button>
+<button id="logout" hidden data-t="logout"></button><button id="quit" data-t="quit"></button></header>
 <div id="note" role="status"></div>
-<form id="login" hidden><h2>连接 Blink 摄像头</h2><p>使用已配置好 Wi-Fi 的 Blink 账号。登录后将自动开始本地循环录像，音轨可用时一并保存。</p>
-<button type="button" id="legacy" hidden>使用本机已有的 Blink 会话</button>
-<input type="email" name="email" autocomplete="username" placeholder="Blink 邮箱" required><input type="password" name="password" autocomplete="current-password" placeholder="密码" required>
-<button class="primary">登录并连接</button><small>非官方客户端。会话令牌保存在本机，程序不保存密码。</small></form>
-<form id="code" hidden><h2>验证登录</h2><input name="code" autocomplete="one-time-code" placeholder="Blink 验证码" required><button class="primary">验证</button></form>
-<form id="choose" hidden><h2>选择摄像头</h2><select name="name" id="names"></select><button class="primary">开始监控</button></form>
+<dialog id="modal" aria-labelledby="heading"><form id="prefs">
+<h2 id="heading" data-t="settings"></h2>
+<label><span data-t="language"></span> · Language<select id="language"></select></label>
+<fieldset><legend data-t="quality"></legend><div id="choices">
+<label><input type="radio" name="quality" value="eco"><span data-t="eco"></span><strong>480p</strong><small>10 fps</small></label>
+<label><input type="radio" name="quality" value="balanced"><span data-t="balanced"></span><strong>720p</strong><small>12 fps</small></label>
+<label><input type="radio" name="quality" value="high"><span data-t="high"></span><strong>1080p</strong><small>15 fps</small></label>
+</div></fieldset>
+<p data-t="restart"></p>
+<div class="pair"><label><span data-t="duration"></span><select id="seconds"><option value="60">1 min</option><option value="180">3 min</option><option value="300">5 min</option></select></label>
+<label><span data-t="sensitivity"></span><select id="sensitivity"><option value="0.1" data-t="low"></option><option value="0.035" data-t="medium"></option><option value="0.01" data-t="strong"></option></select></label>
+<label><span data-t="limit"></span> (GB)<input type="number" required id="limit" min="1" max="5000" step="1"></label>
+<label><span data-t="reserve"></span><select id="reserve"><option value="2">2 GB</option><option value="5">5 GB</option><option value="10">10 GB</option></select></label></div>
+<p data-t="loop"></p><p id="warn" role="alert"></p>
+<div class="row"><button type="button" id="cancel" data-t="cancel"></button><button class="primary" id="save" data-t="save"></button></div>
+</form></dialog>
+<form id="login" hidden><h2 data-t="connect"></h2><p data-t="sign"></p>
+<button type="button" id="legacy" hidden data-t="import"></button>
+<input type="email" name="email" autocomplete="username" data-ph="email" required><input type="password" name="password" autocomplete="current-password" data-ph="password" required>
+<button class="primary" data-t="connect"></button></form>
+<form id="code" hidden><h2 data-t="verify"></h2><input name="code" autocomplete="one-time-code" data-ph="code" required><button class="primary" data-t="verify"></button></form>
+<form id="choose" hidden><h2 data-t="choose"></h2><select name="name" id="names"></select><button class="primary" data-t="start"></button></form>
 <main hidden id="dashboard"><section><article>
 <div class="row"><b id="camera"></b><span id="tag"></span><span id="rec" class="push"></span></div>
-<div id="screen"><span id="hint"></span><img hidden id="preview" alt="实时画面"><video hidden controls playsinline id="player"></video></div>
-<div class="row"><button class="primary" id="back" hidden>返回直播</button><button id="pause"></button><button id="record"></button><button id="snapshot">实时截图</button><button id="zoom">全屏</button><button id="switch" class="push">切换摄像头</button></div>
+<div id="screen"><span id="hint"></span><img hidden id="preview" alt=""><video hidden controls playsinline id="player"></video></div>
+<div class="row"><button class="primary" id="back" hidden data-t="back"></button><button id="pause"></button><button id="record"></button><button id="snapshot" data-t="snapshot"></button><button id="zoom" data-t="zoom"></button><button id="switch" class="push" data-t="switch"></button></div>
 <p id="event"></p></article>
-<details open><summary>本地存储与移动检测</summary><p id="folderText"></p><progress id="bar"></progress>
-<div class="row"><small id="usage"></small><button class="push" id="folder">打开文件夹</button></div>
-<p>每分钟分段，达到上限或磁盘剩余不足 2 GB 时自动清理最早的未锁定录像。截图和锁定录像保留。</p>
-<div class="row"><label>容量 GB <input id="limit" type="number" min="1" max="5000"></label><label>移动灵敏度 <select id="sensitivity"><option value=".1">低</option><option value=".035">中</option><option value=".01">高</option></select></label><button id="save">保存</button></div>
-</details></section>
-<aside><h3>录像回放</h3><div class="row"><input type="date" id="date"><button id="clear">全部日期</button></div><p><label><input type="checkbox" id="motion">仅移动事件</label>　<label><input type="checkbox" id="locked">仅锁定</label></p><div id="list"></div></aside></main>
-<footer>关闭标签页后后台继续运行。点击「关闭程序」停止连接和录像。所有摄像头共用录像库及容量上限。</footer>
+<article id="deviceInfo"><div class="row"><strong id="usage"></strong><small id="preset"></small><button class="push" id="folder" data-t="folder"></button></div>
+<progress id="bar"></progress><small id="folderText" dir="ltr"></small></article></section>
+<aside><h3 data-t="archive"></h3><div class="row"><input type="date" id="date"><button id="clear" data-t="all"></button></div><p><label><input type="checkbox" id="motion"><span data-t="motion"></span></label>　<label><input type="checkbox" id="locked"><span data-t="locked"></span></label></p><div id="list"></div></aside></main>
+<footer data-t="background"></footer>
 <script>
-const $=id=>document.getElementById(id), show=(id,on)=>$(id).hidden=!on, say=t=>$('note').textContent=t
-let state,playing='',init=false,prev='',busy=false
-const phases={live:'在线',full:'存储空间不足，请清理或解除锁定',connecting:'正在连接…',retry:'连接中断，等待重连…',paused:'监控已暂停'}
+const $=id=>document.getElementById(id),show=(id,on)=>$(id).hidden=!on
+let state,playing='',prev='',busy=false,dict,lang,loading=false,seq=0,closed=false
+const t=k=>dict[lang][k],say=k=>$('note').textContent=k?t(k):''
+const date=n=>new Date(n).toLocaleString(lang)
+function translate(code){
+ lang=code
+ document.documentElement.lang=lang
+ document.documentElement.dir=lang==='ar'?'rtl':'ltr'
+ document.querySelectorAll('[data-t]').forEach(el=>el.textContent=t(el.dataset.t))
+ document.querySelectorAll('[data-ph]').forEach(el=>el.placeholder=t(el.dataset.ph))
+ document.title='CamForFree · '+t('archive')
+ prev='';say('');draw()
+}
+$('settings').onclick=()=>{
+ for(const id of ['language','seconds','sensitivity','limit','reserve'])$(id).value=state[id]
+ $('prefs').elements.quality.value=state.quality
+ $('warn').textContent=''
+ $('modal').showModal()
+}
+$('language').onchange=e=>translate(e.target.value)
+$('cancel').onclick=()=>$('modal').close()
+$('modal').onclose=()=>{if(lang!==state.language)translate(state.language)}
+$('prefs').onsubmit=async e=>{
+ e.preventDefault()
+ const data={quality:$('prefs').elements.quality.value,language:$('language').value}
+ for(const id of ['limit','reserve','seconds','sensitivity'])data[id]=Number($(id).value)
+ if((data.limit<state.limit||data.reserve>state.reserve)&&!confirm(t('warn')))return
+ $('save').disabled=true
+ if(await act('settings',data)){$('modal').close();say('saved')}
+ else $('warn').textContent=t('error')
+ $('save').disabled=false
+}
 async function act(op,data={}){
- if(busy)return
- busy=true;say('正在处理…')
+ if(busy)return false
+ busy=true;seq++;say('')
  try{
  const r=await fetch('action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,...data})})
- if(!r.ok)throw Error((await r.json()).error)
- if(op==='quit'){document.body.textContent='CamForFree 已关闭';clearInterval(timer);return}
- say(op==='snapshot'?'截图已保存':op==='settings'?'设置已保存':'')
+ if(!r.ok)throw Error()
+ if(op==='quit'){closed=true;document.body.textContent=t('closed');return true}
  await refresh()
- }catch(e){say(e.message)}finally{busy=false}
+ if(op==='snapshot')say('photo')
+ return true
+ }catch{say('error');return false}finally{busy=false}
 }
 for(const id of ['login','code','choose'])$(id).onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));e.target.reset();act(id,d)}
 for(const id of ['switch','logout','quit','record','snapshot','folder'])$(id).onclick=()=>{if(['switch','logout'].includes(id))back();act(id)}
-$('legacy').onclick=()=>{if(confirm('请先关闭原来的 Blink WiFi 中继。复用会话可能使旧程序需要重新登录。现在连接并开始录像？'))act('import')}
+$('legacy').onclick=()=>{if(confirm(t('import')+'? '+t('sign')))act('import')}
 $('pause').onclick=()=>act(state.phase==='paused'?'resume':'pause')
-$('save').onclick=()=>{if(+$('limit').value<state.limit&&!confirm('降低上限可能立即删除旧录像，继续吗？'))return;act('settings',{limit:$('limit').value,sensitivity:$('sensitivity').value})}
 $('zoom').onclick=()=>$('screen').requestFullscreen()
 $('clear').onclick=()=>{$('date').value='';render()}
 for(const id of ['date','motion','locked'])$(id).onchange=()=>render()
-function back(){playing='';$('player').pause();$('player').removeAttribute('src');$('player').load();show('player',false);show('back',false);prev=''}
-$('back').onclick=back
+function back(){playing='';$('player').pause();$('player').removeAttribute('src');$('player').load();show('player',false);show('back',false);prev='';draw()}
 function render(){
  const rows=state.clips.filter(c=>c.date.startsWith($('date').value)&&(!$('motion').checked||c.motion)&&(!$('locked').checked||c.locked))
  const hash=JSON.stringify(rows)+playing
  if(hash===prev)return
  prev=hash
- $('list').textContent=rows.length?'':'暂无已完成的录像'
+ $('list').textContent=rows.length?'':t('empty')
  for(const c of rows){
  const div=document.createElement('div'),play=document.createElement('button'),lock=document.createElement('button'),dl=document.createElement('a')
- play.textContent=c.date.slice(5)+(c.motion?' · 移动':'')
+ play.textContent=c.date.slice(5)+(c.motion?' · '+t('motion'):'')
  if(playing===c.file)play.className='active'
- play.onclick=()=>{playing=c.file;show('preview',false);show('player',true);show('back',true);$('player').src=c.file;$('player').play();render()}
- lock.textContent=c.locked?'解锁':'锁定';lock.onclick=()=>act('protect',{file:c.file})
- dl.href=c.file;dl.download=c.file;dl.textContent='下载';div.append(play,lock,dl);$('list').append(div)
+ play.onclick=()=>{playing=c.file;show('preview',false);show('player',true);show('back',true);$('player').src=c.file;$('player').play();draw()}
+ lock.textContent=t(c.locked?'unlock':'lock');lock.onclick=()=>act('protect',{file:c.file})
+ dl.href=c.file;dl.download=c.file;dl.textContent=t('download');div.append(play,lock,dl);$('list').append(div)
  }
 }
-async function refresh(){
- const s=state=await(await fetch('status')).json()
+function draw(){
+ const s=state
+ $('clock').textContent=date(Date.now())
  for(const id of ['login','code','choose'])show(id,s.phase===id)
- show('legacy',s.legacy);show('logout',!s.demo&&s.phase!=='login');show('dashboard',!!phases[s.phase])
- if(s.message)say(s.message)
+ show('legacy',s.legacy);show('logout',!s.demo&&s.phase!=='login')
+ const dashboard=['live','paused','retry','full','connecting'].includes(s.phase)
+ show('dashboard',dashboard)
  if(s.phase==='choose'&&JSON.stringify(s.cameras)!==$('names').dataset.list){
  $('names').dataset.list=JSON.stringify(s.cameras);$('names').replaceChildren(...s.cameras.map(n=>new Option(n,n)))}
- if(!phases[s.phase])return
- if(!init){$('limit').value=s.limit;$('sensitivity').value=String(s.sensitivity).replace(/^0/,'');init=true}
- $('camera').textContent=s.demo?'演示画面':s.name||'Blink'
- $('tag').textContent=playing?'录像回放':phases[s.phase];$('hint').textContent=playing?'':phases[s.phase]
- $('rec').textContent=s.active?'● 录像中':s.record?'等待录像':'仅预览'
+ if(!dashboard){if(s.message)say('error');return}
+ $('camera').textContent=s.demo?t('demo'):s.name||'Blink'
+ $('tag').textContent=t(playing?'archive':s.phase);$('hint').textContent=playing?'':t(s.phase)
+ $('rec').textContent=s.active?'● '+t('recording'):s.record?'':t('preview')
  show('switch',!s.demo);show('preview',!playing&&s.phase==='live')
- $('snapshot').disabled=s.phase!=='live';$('pause').textContent=s.phase==='paused'?'恢复监控':'暂停监控'
- $('record').textContent=s.record?'停止录像':'开启录像'
+ $('snapshot').disabled=s.phase!=='live';$('pause').textContent=t(s.phase==='paused'?'resume':'pause')
+ $('record').textContent=t(s.record?'stop':'record')
  $('folderText').textContent=s.folder;$('bar').max=s.limit;$('bar').value=s.used
- $('usage').textContent=s.used+' / '+s.limit+' GB'
- $('event').textContent=s.event?'最近移动 · '+new Date(s.event*1000).toLocaleString():'尚未检测到移动'
+ $('usage').textContent=s.used.toLocaleString(lang)+' / '+s.limit+' GB'
+ $('preset').textContent=({eco:480,balanced:720,high:1080})[s.quality]+'p · '+s.seconds/60+' min'
+ $('event').textContent=t('event')+' · '+(s.event?date(s.event*1000):'—')
  render()
 }
-let loading=false
-setInterval(()=>{if(!loading&&!$('preview').hidden&&!$('dashboard').hidden){loading=true;$('preview').onload=$('preview').onerror=()=>loading=false;$('preview').src='preview?t='+Date.now()}},165)
-function tick(){$('clock').textContent=new Date().toLocaleString();if(!busy)refresh().catch(()=>say('本地服务已断开'))}
-const timer=setInterval(tick,2000);tick()
+async function refresh(){
+ const n=++seq
+ if(!dict){
+ dict=await(await fetch('locales')).json()
+ $('language').replaceChildren(...Object.entries(dict).map(([k,v])=>new Option(v.native,k)))
+ }
+ const s=await(await fetch('status')).json()
+ if(n!==seq||closed)return
+ state=s
+ if(!lang||(!$('modal').open&&lang!==s.language))translate(s.language)
+ else draw()
+ $('settings').disabled=false
+}
+setInterval(()=>{if(!closed&&!loading&&!$('preview').hidden&&!$('dashboard').hidden){loading=true;$('preview').onload=$('preview').onerror=()=>loading=false;$('preview').src='preview?t='+Date.now()}},165)
+function tick(){if(!closed&&!busy)refresh().catch(()=>{$('note').textContent=lang?t('error'):'CamForFree · Offline'})}
+setInterval(tick,2000);tick()
 </script></html>

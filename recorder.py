@@ -39,17 +39,23 @@ class Archive:
         return total, total <= limit and shutil.disk_usage(self.folder).free >= reserve
 
 
-def command(source, prefix, seconds=60):
+# Maximum width, frame rate, H.264 CRF and AAC bitrate.
+PROFILES = {'eco': (854, 10, 30, '48k'), 'balanced': (1280, 12, 26, '64k'),
+            'high': (1920, 15, 23, '96k')}
+
+
+def command(source, prefix, seconds=60, quality='high'):
+    width, fps, crf, audio = PROFILES[quality]
     args = [imageio_ffmpeg.get_ffmpeg_exe(), '-hide_banner', '-loglevel', 'error', '-nostdin']
     if source == 'demo':
         args += ['-re','-f','lavfi','-i','testsrc2=size=1280x720:rate=15']
     else:
         args += ['-rw_timeout','25000000','-fflags','+genpts+discardcorrupt',
-                 '-analyzeduration','1000000','-probesize','1048576','-f','mpegts','-i',source]
+                 '-analyzeduration','6000000','-probesize','12000000','-f','mpegts','-i',source]
     if prefix:
-        args += ['-map','0:v:0','-map','0:a:0?','-c:a','aac','-b:a','96k',
-                 '-vf','scale=min(1920\\,iw):-2,fps=15','-pix_fmt','yuv420p',
-                 '-c:v','libx264','-preset','veryfast','-crf','23','-g','30',
+        args += ['-map','0:v:0','-map','0:a:0?','-c:a','aac','-b:a',audio,
+                 '-vf',f'scale=min({width}\\,iw):-2,fps={fps}','-pix_fmt','yuv420p',
+                 '-c:v','libx264','-preset','veryfast','-crf',str(crf),'-g',str(2*fps),
                  '-force_key_frames',f'expr:gte(t,n_forced*{seconds})',
                  '-f','segment','-segment_time',str(seconds),'-reset_timestamps','1',
                  '-segment_format_options','movflags=+frag_keyframe+empty_moov+default_base_moof',
@@ -67,12 +73,13 @@ def motion(previous, frame):
     return thumb, sum(hist[26:])/3600
 
 
-async def capture(state, source, seconds=60):
+async def capture(state, source, seconds=None):
+    seconds = seconds or state.seconds
     archive = state.archive
     prefix = None
     if state.record:
         prefix = datetime.now().strftime('cam-%Y%m%d-%H%M%S-') + uuid.uuid4().hex[:8]
-    proc = await asyncio.create_subprocess_exec(*command(source,prefix,seconds),
+    proc = await asyncio.create_subprocess_exec(*command(source,prefix,seconds,state.quality),
         cwd=archive.folder, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
         limit=4*1024*1024)
     previous = None
