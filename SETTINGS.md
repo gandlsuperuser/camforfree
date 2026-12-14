@@ -1,6 +1,6 @@
 # CamForFree Wi-Fi 1.2
 
-Open Settings in the header. The interface defaults to Simplified Chinese and offers 16 locales. Each language can be previewed before saving. Cancel discards edits. Settings are shared across cameras on this Mac.
+Open Settings in the header. The interface defaults to English and offers 16 locales. Each language can be previewed before saving. Cancel discards edits. Settings are shared across cameras on this computer.
 
 | Local recording | Maximum width | Frames/s | H.264 CRF | AAC if available |
 |---|---:|---:|---:|---:|
