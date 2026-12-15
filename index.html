@@ -34,6 +34,10 @@ dialog::backdrop{background:#03070cc7;backdrop-filter:blur(5px)}
 <dialog id="modal" aria-labelledby="heading"><form id="prefs">
 <h2 id="heading" data-t="settings"></h2>
 <label><span data-t="language"></span> · Language<select id="language"></select></label>
+<div class="pair">
+<label><span data-t="mode"></span><select id="motionOnly"><option value="false" data-t="continuous"></option><option value="true" data-t="motionOnly"></option></select></label>
+<label><span data-t="compression"></span><select id="compact"><option value="true" data-t="compact"></option><option value="false" data-t="standard"></option></select></label>
+</div>
 <fieldset><legend data-t="quality"></legend><div id="choices">
 <label><input type="radio" name="quality" value="eco"><span data-t="eco"></span><strong>480p</strong><small>10 fps</small></label>
 <label><input type="radio" name="quality" value="balanced"><span data-t="balanced"></span><strong>720p</strong><small>12 fps</small></label>
@@ -88,7 +92,7 @@ function translate(code){
  prev='';say('');draw()
 }
 $('settings').onclick=()=>{
- for(const id of ['language','seconds','sensitivity','limit','reserve'])$(id).value=state[id]
+ for(const id of ['motionOnly','compact','language','seconds','sensitivity','limit','reserve'])$(id).value=state[id]
  $('prefs').elements.quality.value=state.quality
  $('warn').textContent=''
  $('modal').showModal()
@@ -98,7 +102,7 @@ $('cancel').onclick=()=>$('modal').close()
 $('modal').onclose=()=>{if(lang!==state.language)translate(state.language)}
 $('prefs').onsubmit=async e=>{
  e.preventDefault()
- const data={quality:$('prefs').elements.quality.value,language:$('language').value}
+ const data={motionOnly:$('motionOnly').value==='true',compact:$('compact').value==='true',quality:$('prefs').elements.quality.value,language:$('language').value}
  for(const id of ['limit','reserve','seconds','sensitivity'])data[id]=Number($(id).value)
  if((data.limit<state.limit||data.reserve>state.reserve)&&!confirm(t('warn')))return
  $('save').disabled=true
@@ -203,13 +207,13 @@ function draw(){
  if(!dashboard){if(s.message)say('error');return}
  $('camera').textContent=s.demo?t('demo'):s.lan?'LAN · RTSP':s.name||'Blink'
  $('tag').textContent=t(playing?'archive':s.phase);$('hint').textContent=playing?'':t(s.phase)
- $('rec').textContent=s.active?'● '+t('recording'):s.record?'':t('preview')
+ $('rec').textContent=s.active?'● '+t('recording'):s.record?(s.motionOnly&&s.phase==='live'?t('watching'):''):t('preview')
  show('switch',!s.demo&&!s.lan);show('preview',!playing&&s.phase==='live')
  $('snapshot').disabled=s.phase!=='live';$('pause').textContent=t(s.phase==='paused'?'resume':'pause')
  $('record').textContent=t(s.record?'stop':'record')
  $('folderText').textContent=s.folder;$('bar').max=s.limit;$('bar').value=s.used
  $('usage').textContent=s.used.toLocaleString(lang)+' / '+s.limit+' GB'
- $('preset').textContent=({eco:'480p',balanced:'720p',high:'1080p','2k':'≤ 2K (1440p)'})[s.quality]+' · '+s.seconds/60+' min'
+ $('preset').textContent=({eco:'480p',balanced:'720p',high:'1080p','2k':'≤ 2K (1440p)'})[s.quality]+' · '+s.seconds/60+' min · '+t(s.motionOnly?'motionOnly':'continuous')+' · '+t(s.compact?'compact':'standard')
  $('event').textContent=t('event')+' · '+(s.event?date(s.event*1000):'—')
  render()
 }

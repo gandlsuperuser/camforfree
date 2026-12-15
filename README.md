@@ -79,9 +79,15 @@ Select **Quit app** to end the demo. Run `.venv/bin/python main.py` for your cam
 | Windows folder | `%USERPROFILE%\blink` |
 | macOS / Linux folder | `~/blink` |
 | Recording quality | Source, up to 2560 × 1440 on Mini 2K+ |
+| Recording mode | Continuous (choose Motion only in Settings) |
+| Video compression | Smaller files |
 | Clip length | 1 minute |
-| Shared recording limit | 20 GB |
+| Shared recording limit | 5 GB |
 | Keep free on disk | 2 GB |
+
+**Motion only** keeps Live View connected for local detection. While waiting, compressed fragments stay in memory. When movement is detected, the app saves a few seconds of context and continues until roughly 8–10 seconds after the last trigger. Long events split at the configured clip length. Frame changes from lights or shadows can trigger recordings. Reduce sensitivity if needed. The recording switch must stay on. Switching mode or compression restarts capture and ends active guest links.
+
+**Smaller files** increases compression at the selected resolution. Fine detail may soften. Select **Standard** for the previous encoding settings. Existing videos are unchanged.
 
 Completed clips use the local start time, for example `2026-12-13_18-45-30.mp4` (YYYY-MM-DD_HH-MM-SS, 24-hour clock). If the name is taken, the next clip gets a suffix such as `-01`. Earlier clips retain their names. Keep the hidden `.camforfree-clips` folder in place. It holds the current segment and tracks which recordings belong to this app.
 

@@ -44,7 +44,9 @@ class Monitor:
         self.settings = home/'settings.json'
         cfg = json.loads(self.settings.read_text(encoding='utf-8')) if self.settings.exists() else {}
         self.name = cfg.get('camera','')
-        self.limit = cfg.get('limit',20)
+        self.limit = cfg.get('limit',5)
+        self.motion_only = cfg.get('motionOnly',False)
+        self.compact = cfg.get('compact',True)
         self.record = cfg.get('record',True)
         self.sensitivity = cfg.get('sensitivity',.035)
         self.quality = cfg.get('quality','2k')
@@ -69,7 +71,7 @@ class Monitor:
         relay.atomic_json(relay.STATE,data)
 
     def configure(self):
-        relay.atomic_json(self.settings,dict(camera=self.name,limit=self.limit,
+        relay.atomic_json(self.settings,dict(camera=self.name,limit=self.limit,motionOnly=self.motion_only,compact=self.compact,
             record=self.record,sensitivity=self.sensitivity,quality=self.quality,
             seconds=self.seconds,reserve=self.reserve,language=self.language))
 
@@ -182,7 +184,7 @@ class Monitor:
         return dict(share=self.share.info(),lan=bool(self.lan),partBytes=size,version='1.2',legacy=not self.demo and LEGACY.is_file(),phase='live' if self.frame and time.time()-self.last<5 else self.phase,
             message=self.message if self.phase!='connecting' else '', name=self.name, demo=self.demo, record=self.record,
             cameras=list(self.blink.cameras) if self.blink and self.phase=='choose' else [],
-            limit=self.limit, sensitivity=self.sensitivity, event=self.event,
+            limit=self.limit,motionOnly=self.motion_only,compact=self.compact, sensitivity=self.sensitivity, event=self.event,
             quality=self.quality, seconds=self.seconds,reserve=self.reserve,language=self.language,
             used=round(sum(p.stat().st_size for p in clips)/GB,3),
             folder=str(self.archive.folder),active=self.archive.active is not None,
@@ -236,6 +238,10 @@ class Monitor:
         elif op=='resume' and self.phase=='paused':
             self.start()
         elif op=='settings':
+            motion_only = d.get('motionOnly',self.motion_only)
+            compact = d.get('compact',self.compact)
+            if type(motion_only) is not bool or type(compact) is not bool:
+                raise ValueError()
             limit = d['limit']
             threshold = float(d['sensitivity'])
             seconds = d.get('seconds',self.seconds)
@@ -247,14 +253,14 @@ class Monitor:
                 seconds not in (60,180,300) or reserve not in (2,5,10) or
                 language not in LANGUAGES):
                 raise ValueError()
-            restart = self.task and self.record and (seconds,quality)!=(self.seconds,self.quality)
-            old = self.limit,self.sensitivity,self.seconds,self.reserve,self.quality,self.language
-            self.limit,self.sensitivity,self.seconds,self.reserve,self.quality,self.language = (
-                limit,threshold,seconds,reserve,quality,language)
+            restart = self.task and self.record and (seconds,quality,motion_only,compact)!=(self.seconds,self.quality,self.motion_only,self.compact)
+            old = self.limit,self.sensitivity,self.seconds,self.reserve,self.quality,self.language,self.motion_only,self.compact
+            self.limit,self.sensitivity,self.seconds,self.reserve,self.quality,self.language,self.motion_only,self.compact = (
+                limit,threshold,seconds,reserve,quality,language,motion_only,compact)
             try:
                 self.configure()
             except OSError:
-                self.limit,self.sensitivity,self.seconds,self.reserve,self.quality,self.language = old
+                self.limit,self.sensitivity,self.seconds,self.reserve,self.quality,self.language,self.motion_only,self.compact = old
                 raise
             if restart:
                 await self.stop()

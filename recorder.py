@@ -1,4 +1,5 @@
 import asyncio
+from collections import deque
 import io
 import ipaddress
 import os
@@ -130,8 +131,11 @@ def lan_source(url):
     return url
 
 
-def command(source, prefix, seconds=60, quality='2k'):
+def command(source, prefix, seconds=60, quality='2k', compact=False, events=False):
     width, fps, crf, audio = PROFILES[quality]
+    if compact:
+        crf = min(crf+5,33)
+        audio = '64k' if quality in ('2k','high') else '48k'
     args = [imageio_ffmpeg.get_ffmpeg_exe(), '-hide_banner', '-loglevel', 'error']
     if source == 'demo':
         args += ['-re','-f','lavfi','-i','testsrc2=size=1280x720:rate=15']
@@ -142,7 +146,7 @@ def command(source, prefix, seconds=60, quality='2k'):
     else:
         args += ['-rw_timeout','25000000','-fflags','+genpts+discardcorrupt',
                  '-analyzeduration','6000000','-probesize','12000000','-f','mpegts','-i',source]
-    if prefix:
+    if prefix or events:
         # The 2K profile retains source cadence and never enlarges the input.
         filters = f'scale=min({width}\\,iw):-2'
         if fps:
@@ -150,10 +154,14 @@ def command(source, prefix, seconds=60, quality='2k'):
         args += ['-map','0:v:0','-map','0:a:0?','-c:a','aac','-b:a',audio,
                  '-vf',filters,'-fps_mode','vfr','-pix_fmt','yuv420p',
                  '-c:v','libx264','-preset','veryfast','-crf',str(crf),'-g',str(2*(fps or 24)),
-                 '-force_key_frames',f'expr:gte(t,n_forced*{seconds})',
-                 '-f','segment','-segment_time',str(seconds),'-reset_timestamps','1',
-                 '-segment_format_options','movflags=+frag_keyframe+empty_moov+default_base_moof',
-                 prefix+'-%05d.mp4']
+                 '-force_key_frames',f'expr:gte(t,n_forced*{2 if events else seconds})']
+        if events:
+            # Reserve descriptor 2 for binary fragmented MP4. Keep the preview on stdout.
+            args[args.index('error')] = 'quiet'
+            args += ['-movflags','+frag_keyframe+empty_moov+default_base_moof+skip_trailer',
+                     '-flush_packets','1','-f','mp4','pipe:2']
+        else:
+            args += segment_args(prefix,seconds)
     return args + ['-map','0:v:0','-an','-vf','fps=6,scale=960:-2','-q:v','4',
                    '-c:v','mjpeg','-f','image2pipe','pipe:1']
 
@@ -167,20 +175,101 @@ def motion(previous, frame):
     return thumb, sum(hist[26:])/3600
 
 
+def segment_args(prefix, seconds):
+    return ['-f','segment','-segment_time',str(seconds),'-reset_timestamps','1',
+            '-segment_format_options','movflags=+frag_keyframe+empty_moov+default_base_moof',
+            prefix+'-%05d.mp4']
+
+
+async def record_events(state, stream, seconds, tail=8):
+    """Keep keyframe-aligned fragments in RAM. Only remux to disk during an event."""
+    archive = state.archive
+    init = bytearray()
+    fragment = bytearray()
+    recent = deque(maxlen=2)
+    writer = None
+    last_trigger = state.event
+
+    async def finish():
+        nonlocal writer
+        if writer is None:
+            return
+        try:
+            writer.stdin.close()
+            await asyncio.wait_for(writer.wait(),8)
+            if writer.returncode:
+                raise RuntimeError('Event muxer failed')
+        finally:
+            if writer.returncode is None:
+                writer.kill()
+                await writer.wait()
+            archive.finish_parts(prefix)
+            if archive.active:
+                archive.active.with_suffix('.motion').touch()
+            archive.finish_parts()
+            writer = None
+
+    try:
+        while True:
+            try:
+                head = await stream.readexactly(8)
+            except asyncio.IncompleteReadError as exc:
+                if exc.partial:
+                    raise
+                return
+            size = int.from_bytes(head[:4],'big')
+            if not 8<=size<=32*1024*1024:
+                raise ValueError('Invalid MP4 box')
+            box = head + await stream.readexactly(size-8)
+            if head[4:] in (b'ftyp',b'moov'):
+                init.extend(box)
+                continue
+            fragment.extend(box)
+            if head[4:]!=b'mdat':
+                continue
+            recent.append(bytes(fragment))
+            fragment.clear()
+            if writer is None:
+                if state.event<=last_trigger:
+                    continue
+                prefix = uuid.uuid4().hex
+                writer = await asyncio.create_subprocess_exec(
+                    imageio_ffmpeg.get_ffmpeg_exe(),'-v','error','-f','mp4',
+                    '-analyzeduration','100000','-probesize','32768','-i','pipe:0',
+                    '-map','0','-c','copy',*segment_args(prefix,seconds),
+                    cwd=archive.work,stdin=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.DEVNULL)
+                writer.stdin.write(init)
+            last_trigger = state.event
+            while recent:
+                writer.stdin.write(recent.popleft())
+            await writer.stdin.drain()
+            archive.finish_parts(prefix)
+            if archive.active:
+                archive.active.with_suffix('.motion').touch()
+            if time.time()-last_trigger>=tail:
+                await finish()
+    finally:
+        await finish()
+
+
 async def capture(state, source, seconds=None):
     seconds = seconds or state.seconds
     archive = state.archive
     prefix = None
-    if state.record:
+    events = state.record and state.motion_only
+    if state.record and not events:
         prefix = uuid.uuid4().hex
-    proc = await asyncio.create_subprocess_exec(*command(source,prefix,seconds,state.quality),
-        cwd=archive.work, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+    proc = await asyncio.create_subprocess_exec(*command(source,prefix,seconds,state.quality,state.compact,events),
+        cwd=archive.work, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE if events else asyncio.subprocess.DEVNULL,
         limit=4*1024*1024)
+    job = asyncio.create_task(record_events(state,proc.stderr,seconds)) if events else None
     previous = None
     check = 0
     try:
         while True:
             frame = await asyncio.wait_for(proc.stdout.readuntil(b'\xff\xd9'), 35)
+            if job and job.done():
+                job.result()
             state.frame = frame
             state.last = time.time()
             if state.last >= check:
@@ -193,9 +282,22 @@ async def capture(state, source, seconds=None):
                     if archive.active:
                         archive.active.with_suffix('.motion').touch()
     finally:
+        if job:
+            # Let the encoder flush the last short fragment before closing the event.
+            if proc.returncode is None and not proc.stdin.is_closing():
+                proc.stdin.write(b'q')
+            async def drain_preview():
+                while await proc.stdout.read(65536):
+                    pass
+            drain = asyncio.create_task(drain_preview())
+            await asyncio.wait([job],timeout=5)
+            if not job.done():
+                job.cancel()
+            drain.cancel()
+            await asyncio.gather(job,drain,return_exceptions=True)
         # Give FFmpeg a chance to finalize the last MP4 on Windows too.
         try:
-            await asyncio.wait_for(proc.communicate(b'q' if proc.returncode is None else None), 5)
+            await asyncio.wait_for(proc.communicate(b'q' if proc.returncode is None and not job else None), 5)
         except asyncio.TimeoutError:
             if proc.returncode is None:
                 proc.kill()
